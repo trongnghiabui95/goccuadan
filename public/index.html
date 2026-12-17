@@ -657,15 +657,18 @@ const AWN=[['#e74c3c','#ffffff'],['#2e86de','#ffffff'],['#27ae60','#fff6d6'],['#
 function signBoard(t,bg){return cvs(256,72,(x,w,h)=>{x.fillStyle='#fffaf0';x.beginPath();x.roundRect(3,3,w-6,h-6,12);x.fill();x.strokeStyle=bg;x.lineWidth=7;x.stroke();x.fillStyle=bg;x.font='800 38px "Baloo 2",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,w/2,h/2+3)})}
 function awnTex(a,b){return cvs(64,16,(x,w,h)=>{for(let i=0;i<8;i++){x.fillStyle=i%2?b:a;x.fillRect(i*8,0,8,h)}})}
 const texMat=(t,o)=>new THREE.MeshToonMaterial(Object.assign({map:t,gradientMap:grad},o));
-function shopHouse(x,z,w,d,h,i,tileRoof){
+function shopHouse(x,z,w,d,h,i,tileRoof,home){
  const g=new THREE.Group();g.position.set(x,0,z);const fz=d/2,[nm,col,sc]=SHOPS[i%SHOPS.length],aw=AWN[i%AWN.length],white=M(0xffffff),shut=M(pick([0x3f8f5a,0x2f7d8f,0x7a5a3a,0x4a78b8]));
  g.add(mesh(G.box(w,h,d),M(col),0,h/2,0),mesh(G.box(w+.06,.12,d+.06),white,0,1.92,0));
- g.add(mesh(G.box(w*.82,1.05,.05),M(0x463a35),0,.6,fz+.005,false));
+ if(home){const hc=[0xfbe3c0,0xf7d6e0,0xd8efe0,0xfff1c4,0xdde7f7][i%5];g.children[0].material=M(hc);
+  g.add(mesh(G.box(.5,.95,.05),M(0x9a5b2e),-w*.22,.48,fz+.01),mesh(G.sph(.03,6),M(0xffd34d),-w*.22+.15,.5,fz+.05,false),mesh(G.box(.62,.06,.3),white,-w*.22,1.0,fz+.15));
+  g.add(mesh(G.box(.55,.5,.04),M(0xbfe8ff,{emissive:0x9fdcf0,emissiveIntensity:.25}),w*.2,.65,fz+.01,false),mesh(G.box(.17,.52,.04),shut,w*.2-.36,.65,fz+.03),mesh(G.box(.17,.52,.04),shut,w*.2+.36,.65,fz+.03),mesh(G.box(.6,.05,.1),white,w*.2,.38,fz+.04))}
+ else{g.add(mesh(G.box(w*.82,1.05,.05),M(0x463a35),0,.6,fz+.005,false));
  for(let k=0;k<4;k++)g.add(mesh(G.box(.24,.2,.06),M(pick([0xe74c3c,0xf1c40f,0x3498db,0x2ecc71,0xff8fab,0xffffff])),-w*.3+k*w*.2,.42+(k%2)*.32,fz+.03,false));
  g.add(mesh(G.box(.07,1.12,.08),white,-w*.42,.58,fz+.02),mesh(G.box(.07,1.12,.08),white,w*.42,.58,fz+.02));
  const at=awnTex(...aw);at.wrapS=THREE.RepeatWrapping;at.repeat.set(Math.round(w*2),1);const awn=mesh(G.box(w*.92,.04,.62),texMat(at),0,1.3,fz+.27);awn.rotation.x=.42;g.add(awn);
  for(let k=-3;k<=3;k++)g.add(mesh(G.cyl(.05,.05,w*.92/7,6),M(aw[0]==='#ffffff'?0xffffff:new THREE.Color(aw[0]).getHex()),k*w*.92/7,1.16,fz+.56,false).rotateZ(Math.PI/2));
- const sg=new THREE.Mesh(new THREE.PlaneGeometry(w*.78,.3),new THREE.MeshBasicMaterial({map:signBoard(nm,sc)}));sg.position.set(0,1.66,fz+.02);g.add(sg);
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(w*.78,.3),new THREE.MeshBasicMaterial({map:signBoard(nm,sc)}));sg.position.set(0,1.66,fz+.02);g.add(sg)}
  for(let y=2.45,f=0;y<h-.3;y+=.95,f++){
   for(const sx of(w>2?[-w*.25,w*.25]:[0])){g.add(mesh(G.box(.5,.58,.04),M(0xbfe8ff,{emissive:0x9fdcf0,emissiveIntensity:.25}),sx,y,fz+.01,false),mesh(G.box(.58,.06,.08),white,sx,y-.32,fz+.03),mesh(G.box(.18,.6,.04),shut,sx-.36,y,fz+.03),mesh(G.box(.18,.6,.04),shut,sx+.36,y,fz+.03))}
   if(f===0){g.add(mesh(G.box(w*.86,.06,.42),white,0,y-.42,fz+.2));for(let k=0;k<=8;k++)g.add(mesh(G.box(.03,.3,.03),M(0x2f3640),-w*.42+k*w*.84/8,y-.25,fz+.39,false));g.add(mesh(G.box(w*.86,.04,.04),M(0x2f3640),0,y-.1,fz+.39,false));
@@ -710,8 +713,11 @@ function spawnMovers(){
 function buildScenery(){
  if(scen)scene.remove(scen);movers=[];scen=new THREE.Group();scene.add(scen);
  const st=new THREE.Group(),cx=(W-1)/2;
- // dãy nhà phố phía sau và bên trái
- let i=0;for(let x=-7.2;x<W+8;x+=2.45){st.add(shopHouse(x,-4.1,2.3,3,2.9+((i*7)%4)*.35,i,i%3===2));i++}
+ // phía sau quán: nhà dân có sân và tường rào (không có đường nên không mở tiệm); bên trái: nhà phố mặt đường
+ let i=0;for(let x=-7.2;x<W+8;x+=2.45){st.add(shopHouse(x,-4.6,2.3,3,2.5+((i*7)%4)*.35,i,i%2===0,true));i++}
+ const wallC=M(0xeee4d2),capC=M(0xc65a35);st.add(mesh(G.box(W+17,.7,.14),wallC,(W-1)/2+.4,.35,-2.6),mesh(G.box(W+17.1,.07,.22),capC,(W-1)/2+.4,.73,-2.6));
+ for(let x=-7.2;x<W+8;x+=2.45){st.add(mesh(G.box(.2,.85,.2),wallC,x+1.22,.42,-2.6));if(i++%2)st.add(mesh(G.cyl(.04,.05,1.4,6),M(0x8a5a33),x-.6,.7,-2.95),mesh(G.box(.9,.04,.04),M(0x2f3640),x-.15,1.3,-2.95,false))}
+ for(let x=-6.6;x<W+8;x+=4.9){st.add(mesh(G.box(.5,.04,.4),M(pick([0xe74c3c,0xffffff,0x3498db])),x,1.25,-2.95,false))}
  for(const x of[-3.75,-6.1,-8.45]){st.add(shopHouse(x,H-.7,2.25,3.2,2.9+(i%3)*.4,i,i%3===1));i++}
  // cây, đèn, ghế quanh quán
  [[-2.4,1.5,.8],[-4.6,1.4],[-6.8,2.4,.9],[-4,4.2,.8],[W+3.2,-1.2],[W+5.6,.6,.9],[W+6.2,3.4],[W+1.8,4.4,.8]].forEach(t=>sceneryTree(st,...t));
@@ -740,7 +746,7 @@ function buildScenery(){
  for(let k=0;k<6;k++)st.add(mesh(G.box(.28,.02,3.6),M(0xffffff),ex-1+k*.4,-.02,H+5.1,false));
  ink(st,.018);scen.add(mergeStatic(st));
  // cỏ và hoa dại rải rác
- const free=(x,z)=>!(x>-1.2&&x<W+.4&&z>-1.2&&z<H+1.6)&&!(z>H+1.5&&z<H+9.2)&&!(z<-2.4&&z>-5.8)&&!(x<-2.4&&x>-9.8&&z>H-2.5&&z<H+1.1)&&!(Math.hypot((x-W-3.3)/1.6,(z-H+1.5)/1.1)<1);
+ const free=(x,z)=>!(x>-1.2&&x<W+.4&&z>-1.2&&z<H+1.6)&&!(z>H+1.5&&z<H+9.2)&&!(z<-2.4&&z>-6.4)&&!(x<-2.4&&x>-9.8&&z>H-2.5&&z<H+1.1)&&!(Math.hypot((x-W-3.3)/1.6,(z-H+1.5)/1.1)<1);
  const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.05,.18,4),M(0x5fae3a),260),fl=new THREE.InstancedMesh(G.sph(.055,6),M(0xffffff),140),mt=new THREE.Matrix4();let a=0,b=0;
  for(let n=0;n<2000&&(a<260||b<140);n++){const x=rnd(cx-18,cx+18),z=rnd(-9,H+14);if(!free(x,z))continue;if(a<260){mt.makeTranslation(x,0,z);tuft.setMatrixAt(a++,mt)}else if(b<140){mt.makeTranslation(x,.05,z);fl.setMatrixAt(b,mt);fl.setColorAt(b++,new THREE.Color(pick([0xff6b8a,0xffd34d,0xffffff,0xb57bff,0xff9f43])))}}
  tuft.count=a;fl.count=b;tuft.raycast=fl.raycast=()=>{};scen.add(tuft,fl);
