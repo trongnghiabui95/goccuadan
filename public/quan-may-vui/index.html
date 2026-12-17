@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quán Mây Vui</title>
+<title>Nhà Hàng Vui Vãi</title>
 <meta name="claude:search" content="Game quản lý nhà hàng 3D chạy trên trình duyệt: tự bày bàn ghế, bếp và đồ trang trí, khách là các nhân vật chibi đầu to vào gọi món, bồi bàn, đầu bếp và người dọn dẹp tự làm việc. Mua nguyên liệu ở chợ để mở và nâng cấp món Việt như phở, bún chả, bánh xèo, lên cấp và mở rộng quán. Đồ hoạ hoạt hình có viền, sân cỏ, hàng rào trắng; thể loại mô phỏng nhà hàng isometric, chơi một mình.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
@@ -65,11 +65,11 @@ button.on{background:var(--coral);color:#fff}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="loading">Quán Mây Vui đang dọn bàn…</div>
+<div id="loading">Nhà Hàng Vui Vãi đang dọn bàn…</div>
 <canvas id="c"></canvas>
 <div id="ov"></div>
 <header id="hud">
-  <div id="name">Quán Mây Vui</div>
+  <div id="name">Nhà Hàng Vui Vãi</div>
   <div class="pill"><span class="coin"></span><span id="coins">0</span></div>
   <div class="pill">Cấp <span id="lv">1</span><span id="xpb"><i></i></span></div>
   <div class="pill"><span id="star">★</span><span id="rate">3.0</span></div>
@@ -163,7 +163,7 @@ let room=null;
 function signTex(){
  const c=document.createElement('canvas');c.width=640;c.height=150;const x=c.getContext('2d');
  x.fillStyle='#ff6a45';x.beginPath();x.roundRect(6,6,628,138,40);x.fill();
- x.fillStyle='#fff';x.font='800 84px "Baloo 2", sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Quán Mây Vui',320,84);
+ x.fillStyle='#fff';let fs=84;do{x.font='800 '+fs+'px "Baloo 2", sans-serif';fs-=4}while(x.measureText('Nhà Hàng Vui Vãi').width>580);x.textAlign='center';x.textBaseline='middle';x.fillText('Nhà Hàng Vui Vãi',320,84);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 function buildRoom(){
