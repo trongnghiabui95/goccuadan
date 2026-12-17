@@ -5,6 +5,9 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Cửa hàng chia 5 nhóm có ảnh xem trước: Bàn ghế, Bếp (bếp xịn nấu nhanh hơn), Trang trí, Treo tường, Tường & sàn. Hơn 40 món, đặt, dời, xoay, bán lại.
 - Khách chibi tự vào tìm ghế, gọi món, chờ (có thanh kiên nhẫn), ăn, trả tiền và tiền boa.
 - Bồi bàn, đầu bếp, người dọn dẹp tự nhận việc.
+- Vườn rau trước quán: gieo hạt (rau, hành, đậu xanh, gạo, cà phê), cây lớn theo thời gian thật, chạm để thu hoạch.
+- Quà mỗi ngày khi mở game.
+- Đầu bếp khuấy nồi có lửa, nhân viên rảnh thì đi lại, khách ăn có động tác và hiện tim khi vui.
 - Mua nguyên liệu ở Chợ để mở và nâng cấp 8 món Việt, lên cấp, mở rộng quán từ 8 lên 12 ô.
 - Có nhạc nền và tiếng hiệu ứng tự tổng hợp bằng Web Audio (nút bật tắt ở góc trên).
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
