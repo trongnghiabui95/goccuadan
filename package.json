@@ -1,0 +1,30 @@
+{
+  "name": "goccuadan",
+  "version": "0.1.0",
+  "description": "Góc Cờ - quán cờ vua 3D online (bản thử)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trongnghiabui95/goccuadan.git"
+  },
+  "bugs": {
+    "url": "https://github.com/trongnghiabui95/goccuadan/issues"
+  },
+  "homepage": "https://github.com/trongnghiabui95/goccuadan#readme",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "express": "^5.3.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.3"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

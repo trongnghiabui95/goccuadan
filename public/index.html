@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Góc Cờ – quán cờ 3D online</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "three/addons/": "/vendor/three-addons/",
+        "chess.js": "/vendor/chess.js/chess.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Màn hình vào quán -->
+  <div id="join" class="panel center">
+    <h1>Góc Cờ</h1>
+    <p class="sub">Khu vườn cờ dưới ánh đèn dây. Dạo quanh, chọn bàn, kéo ghế và đánh một ván.</p>
+    <label>Tên của bạn <input id="name" maxlength="16" placeholder="Ví dụ: Tí" autocomplete="off" /></label>
+    <div class="label">Màu áo</div>
+    <div id="colors"></div>
+    <button id="enter" class="primary">Vào quán</button>
+    <p id="joinMsg" class="muted"></p>
+  </div>
+
+  <!-- Thanh trên -->
+  <div id="hud" class="hidden">
+    <div id="status" class="pill">Đang kết nối…</div>
+    <div id="online" class="pill"></div>
+  </div>
+
+  <!-- Gợi ý điều khiển -->
+  <div id="help" class="pill hidden">WASD / phím mũi tên hoặc chạm vào sàn để đi · kéo chuột để xoay góc nhìn · bấm vào ghế để ngồi</div>
+
+  <!-- Bảng điều khiển khi ngồi tại bàn -->
+  <div id="tablePanel" class="panel hidden">
+    <div id="tableTitle" class="title"></div>
+    <div id="tableInfo"></div>
+    <div class="row">
+      <button id="viewBtn">Nhìn từ trên</button>
+      <button id="resignBtn">Xin thua</button>
+      <button id="rematchBtn" class="primary">Ván mới</button>
+      <button id="standBtn">Đứng dậy</button>
+    </div>
+  </div>
+
+  <!-- Chọn quân phong cấp -->
+  <div id="promo" class="panel center hidden">
+    <div class="title">Phong cấp tốt thành</div>
+    <div class="row">
+      <button data-p="q">Hậu ♛</button><button data-p="r">Xe ♜</button><button data-p="b">Tượng ♝</button><button data-p="n">Mã ♞</button>
+    </div>
+  </div>
+
+  <!-- Trò chuyện -->
+  <div id="chat" class="hidden">
+    <div id="chatLog"></div>
+    <input id="chatInput" maxlength="140" placeholder="Nhấn Enter để trò chuyện…" autocomplete="off" />
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
