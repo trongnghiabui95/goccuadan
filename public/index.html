@@ -4,13 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <title>Góc Cờ – quán cờ 3D online</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="./vendor/peerjs/peerjs.min.js"></script>
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three/three.module.js",
-        "three/addons/": "/vendor/three-addons/",
-        "chess.js": "/vendor/chess.js/chess.js"
+        "three": "./vendor/three/three.module.js",
+        "chess.js": "./vendor/chess.js/chess.js"
       }
     }
   </script>
@@ -25,14 +25,16 @@
     <label>Tên của bạn <input id="name" maxlength="16" placeholder="Ví dụ: Tí" autocomplete="off" /></label>
     <div class="label">Màu áo</div>
     <div id="colors"></div>
-    <button id="enter" class="primary">Vào quán</button>
+    <button id="host" class="primary">Mở quán mới</button>
+    <div class="or">hoặc vào quán của bạn bè</div>
+    <div class="joinRow"><input id="code" maxlength="8" placeholder="Mã quán" autocomplete="off" /><button id="enter">Vào quán</button></div>
     <p id="joinMsg" class="muted"></p>
   </div>
 
   <!-- Thanh trên -->
   <div id="hud" class="hidden">
     <div id="status" class="pill">Đang kết nối…</div>
-    <div id="online" class="pill"></div>
+    <div class="right"><button id="invite" class="pill hidden"></button><div id="online" class="pill"></div></div>
   </div>
 
   <!-- Gợi ý điều khiển -->
@@ -66,6 +68,6 @@
 
   <div id="toast"></div>
 
-  <script type="module" src="/js/main.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

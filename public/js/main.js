@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Chess } from 'chess.js';
 import { createWorld, makeAvatar, animateAvatar, seatPos, setLabelText, TABLES, TABLE_H, BOUNDS } from './world.js';
 import { renderPieces, renderMarks, localToSquare } from './board.js';
+import { hostCafe, joinCafe, normalizeCode } from './net.js';
 
 const COLORS = ['#e76f51', '#2a9d8f', '#e9c46a', '#8ab17d', '#6d597a', '#457b9d', '#f4a261', '#d62828'];
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,8 @@ const world = createWorld($('scene'));
 const { scene, camera, renderer } = world;
 
 // ---------- Trạng thái ----------
-let ws = null;
+let net = null; // { send, close, code? }
+let roomCode = null;
 let myId = null;
 const players = new Map(); // id -> { data, av, target }
 const tables = []; // dữ liệu bàn từ máy chủ
@@ -38,31 +40,80 @@ for (const c of COLORS) {
   $('colors').appendChild(b);
 }
 $('name').value = localStorage.getItem('goccuadan-name') || '';
-$('name').addEventListener('keydown', (e) => e.key === 'Enter' && join());
-$('enter').onclick = join;
+const urlRoom = normalizeCode(new URLSearchParams(location.search).get('room'));
+if (urlRoom) {
+  $('code').value = urlRoom;
+  $('enter').classList.add('primary');
+  $('host').classList.remove('primary');
+}
+$('name').addEventListener('keydown', (e) => e.key === 'Enter' && (urlRoom ? enter() : host()));
+$('code').addEventListener('keydown', (e) => e.key === 'Enter' && enter());
+$('host').onclick = host;
+$('enter').onclick = enter;
+$('invite').onclick = copyInvite;
 
-function join() {
+function playerName() {
   const name = $('name').value.trim() || 'Khách';
   localStorage.setItem('goccuadan-name', name);
-  $('enter').disabled = true;
-  $('joinMsg').textContent = 'Đang vào quán…';
-  connect(name, pickedColor);
+  return name;
+}
+function busy(on, text = '') {
+  $('host').disabled = $('enter').disabled = on;
+  $('joinMsg').textContent = text;
 }
 
-// ---------- Mạng ----------
-function connect(name, color) {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ type: 'join', name, color });
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
-  ws.onclose = () => {
-    setStatus('Mất kết nối. Tải lại trang để vào lại quán.');
-    $('enter').disabled = false;
-    $('joinMsg').textContent = myId ? '' : 'Không kết nối được máy chủ.';
-  };
+async function host() {
+  const name = playerName();
+  busy(true, 'Đang mở quán…');
+  try {
+    net = await hostCafe(handle, setStatus);
+    roomCode = net.code;
+    net.send({ type: 'join', name, color: pickedColor });
+    history.replaceState(null, '', inviteLink());
+  } catch (err) {
+    busy(false, 'Không mở được quán (' + (err.type || err.message) + '). Thử lại nhé.');
+  }
+}
+
+async function enter() {
+  const code = normalizeCode($('code').value);
+  if (!code) { $('joinMsg').textContent = 'Nhập mã quán bạn bè gửi cho bạn.'; return; }
+  const name = playerName();
+  busy(true, 'Đang vào quán ' + code + '…');
+  try {
+    net = await joinCafe(code, handle, () => {
+      setStatus('Chủ quán đã đóng quán hoặc mất kết nối. Tải lại trang để vào quán khác.');
+      toast('Mất kết nối với quán');
+    });
+    roomCode = code;
+    net.send({ type: 'join', name, color: pickedColor });
+  } catch (err) {
+    const why = err.type === 'peer-unavailable' || err.message === 'timeout' ? 'Không tìm thấy quán ' + code + '. Kiểm tra lại mã, hoặc chủ quán đã tắt trang.' : 'Lỗi kết nối (' + (err.type || err.message) + ').';
+    busy(false, why);
+  }
+}
+
+function inviteLink() {
+  const u = new URL(location.href);
+  u.search = '';
+  u.searchParams.set('room', roomCode);
+  const peer = new URLSearchParams(location.search).get('peer');
+  if (peer) u.searchParams.set('peer', peer);
+  return u.toString();
+}
+
+async function copyInvite() {
+  const link = inviteLink();
+  try {
+    if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) await navigator.share({ title: 'Vào Góc Cờ đánh cờ', url: link });
+    else { await navigator.clipboard.writeText(link); toast('Đã sao chép link mời'); }
+  } catch {
+    prompt('Gửi link này cho bạn bè:', link);
+  }
 }
 
 function send(msg) {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+  net?.send(msg);
 }
 
 function handle(msg) {
@@ -72,10 +123,12 @@ function handle(msg) {
       msg.players.forEach(upsertPlayer);
       msg.tables.forEach(updateTable);
       $('join').classList.add('hidden');
-      ['hud', 'help', 'chat'].forEach((id) => $(id).classList.remove('hidden'));
+      ['hud', 'help', 'chat', 'invite'].forEach((id) => $(id).classList.remove('hidden'));
+      $('invite').textContent = `Mã quán ${roomCode} · Mời bạn`;
       const p = me().data;
       camYaw = 0;
       setStatus(`Chào ${p.name}! Đi tới một bàn và bấm vào ghế để ngồi.`);
+      if (net.code) toast('Bạn là chủ quán: giữ trang này mở để bạn bè chơi được');
       break;
     }
     case 'player':

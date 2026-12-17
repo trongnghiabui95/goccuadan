@@ -18,7 +18,7 @@ button:hover { background: #f4ecdc; }
 button.primary { background: #2f6b4f; color: #fff; border-color: #2f6b4f; }
 button.primary:hover { background: #255a41; }
 button:disabled { opacity: .45; cursor: default; }
-#join button.primary { width: 100%; font-size: 16px; padding: 12px; }
+#join #host { width: 100%; font-size: 16px; padding: 12px; }
 .muted { color: #8a7f70; font-size: 13px; min-height: 1em; }
 #hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; }
 .pill { background: rgba(255, 249, 238, 0.9); border-radius: 999px; padding: 7px 14px; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
@@ -38,3 +38,9 @@ button:disabled { opacity: .45; cursor: default; }
   #tablePanel { top: auto; bottom: 12px; right: 50%; transform: translateX(50%); }
   #chat { display: none; }
 }
+.or { margin: 14px 0 6px; font-size: 13px; color: #8a7f70; }
+.joinRow { display: flex; gap: 6px; }
+.joinRow input { margin: 0; text-transform: uppercase; letter-spacing: 2px; }
+#hud .right { display: flex; gap: 8px; pointer-events: auto; }
+#invite { border: none; cursor: pointer; font-weight: 600; color: #2f6b4f; }
+.joinRow button { white-space: nowrap; }

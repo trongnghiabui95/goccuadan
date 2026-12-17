@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import WebSocket from 'ws';
-import { Cafe } from '../server/game.js';
-import { startServer } from '../server/index.js';
+import { Cafe } from '../public/js/cafe.js';
+import { Hub } from '../public/js/hub.js';
 
 test('ngồi đủ hai người thì ván bắt đầu, đi sai lượt bị chặn', () => {
   const cafe = new Cafe();
@@ -45,34 +44,20 @@ test('rời bàn giữa ván thì đối thủ thắng', () => {
   assert.equal(cafe.tables[2].result.winner, 'b');
 });
 
-test('hai người chơi qua WebSocket', async () => {
-  const { server, wss, port } = await startServer(0);
-  const open = (name) => new Promise((res) => {
-    const ws = new WebSocket(`ws://localhost:${port}/ws`);
-    const inbox = [];
-    ws.on('message', (d) => inbox.push(JSON.parse(d)));
-    ws.on('open', () => { ws.send(JSON.stringify({ type: 'join', name })); res({ ws, inbox }); });
-  });
-  const wait = async (c, pred) => {
-    for (let i = 0; i < 100; i++) {
-      const m = c.inbox.find(pred);
-      if (m) return m;
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    throw new Error('hết giờ chờ');
-  };
-  const A = await open('An');
-  const B = await open('Bình');
-  await wait(A, (m) => m.type === 'welcome');
-  await wait(B, (m) => m.type === 'welcome');
-  A.ws.send(JSON.stringify({ type: 'sit', table: 3, seat: 'w' }));
-  B.ws.send(JSON.stringify({ type: 'sit', table: 3, seat: 'b' }));
-  await wait(A, (m) => m.type === 'table' && m.table.status === 'playing');
-  A.ws.send(JSON.stringify({ type: 'move', from: 'd2', to: 'd4' }));
-  const upd = await wait(B, (m) => m.type === 'table' && m.table.lastMove?.san === 'd4');
-  assert.equal(upd.table.turn, 'b');
-  A.ws.close();
-  B.ws.close();
-  wss.close();
-  server.close();
+test('Hub phát nước đi cho người chơi khác', () => {
+  const hub = new Hub();
+  const inbox = { a: [], b: [] };
+  hub.connect('a', (m) => inbox.a.push(m));
+  hub.connect('b', (m) => inbox.b.push(m));
+  hub.message('a', { type: 'join', name: 'An' });
+  hub.message('b', { type: 'join', name: 'Bình' });
+  hub.message('a', { type: 'sit', table: 3, seat: 'w' });
+  hub.message('b', { type: 'sit', table: 3, seat: 'b' });
+  hub.message('a', { type: 'move', from: 'd2', to: 'd4' });
+  const upd = inbox.b.findLast((m) => m.type === 'table');
+  assert.equal(upd.table.lastMove.san, 'd4');
+  hub.message('a', { type: 'move', from: 'e2', to: 'e4' });
+  assert.equal(inbox.a.at(-1).type, 'error');
+  hub.disconnect('b');
+  assert.equal(inbox.a.findLast((m) => m.type === 'table').table.result.winner, 'w');
 });
