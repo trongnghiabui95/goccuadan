@@ -1,12 +1,11 @@
 {
-  "name": "goccuadan",
+  "name": "nha-hang-vui-vai",
   "version": "0.1.0",
-  "description": "Góc Cờ - quán cờ vua 3D online (bản thử)",
+  "description": "Nhà Hàng Vui Vãi - game quản lý nhà hàng 3D chơi trên trình duyệt (bản thử)",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "build": "node scripts/build.js",
-    "peer": "node scripts/peer-server.js",
     "test": "node --test"
   },
   "repository": {
@@ -18,18 +17,11 @@
   },
   "homepage": "https://github.com/trongnghiabui95/goccuadan#readme",
   "dependencies": {
-    "chess.js": "^1.4.0",
-    "express": "^5.3.0",
-    "peerjs": "^1.5.5",
-    "three": "^0.187.0",
-    "ws": "^8.23.3"
+    "express": "^5.3.0"
   },
   "type": "module",
   "private": true,
   "engines": {
     "node": ">=20"
-  },
-  "devDependencies": {
-    "peer": "^1.0.2"
   }
 }
