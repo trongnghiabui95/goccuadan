@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nhà Hàng Vui Vãi</title>
-<meta name="claude:search" content="Game quản lý nhà hàng 3D chạy trên trình duyệt: tự bày hơn 30 loại bàn ghế, bếp và đồ trang trí, treo tranh đồng hồ đèn lồng lên tường, đổi giấy dán tường và kiểu sàn, khách là các nhân vật chibi đầu to vào gọi món, bồi bàn, đầu bếp và người dọn dẹp tự làm việc. Mua nguyên liệu ở chợ để mở và nâng cấp món Việt như phở, bún chả, bánh xèo, lên cấp và mở rộng quán. Đồ hoạ hoạt hình có viền, sân cỏ, hàng rào trắng; thể loại mô phỏng nhà hàng isometric, chơi một mình.">
+<meta name="claude:search" content="Game quản lý nhà hàng 3D chạy trên trình duyệt: tự bày hơn 30 loại bàn ghế, bếp và đồ trang trí, treo tranh đồng hồ đèn lồng lên tường, đổi giấy dán tường và kiểu sàn, khách là các nhân vật chibi đầu to vào gọi món, bồi bàn, đầu bếp và người dọn dẹp tự làm việc. Mua nguyên liệu ở chợ để mở và nâng cấp món Việt như phở, bún chả, bánh xèo, lên cấp và mở rộng quán. Có nhạc nền vui tươi và tiếng hiệu ứng. Đồ hoạ hoạt hình có viền, sân cỏ, hàng rào trắng; thể loại mô phỏng nhà hàng isometric, chơi một mình.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -24,7 +24,7 @@ button.on{background:var(--coral);color:#fff}
 .coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe88a,#f0a800);box-shadow:inset 0 -2px 0 #c98200}
 #xpb{width:70px;height:8px;border-radius:4px;background:#0001;overflow:hidden}#xpb i{display:block;height:100%;background:var(--coral);width:0}
 #star{color:#e89a00}
-#speed{margin-left:auto}
+#snd{margin-left:auto}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}
 #bar button{background:var(--teal);color:#fff;font-weight:700;box-shadow:0 4px 0 var(--teal2)}
 #build{position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:#fffdf8;box-shadow:0 -4px 20px #0002;border-radius:20px 20px 0 0;padding:10px 12px 12px}
@@ -76,6 +76,7 @@ button.on{background:var(--coral);color:#fff}
   <div class="pill"><span class="coin"></span><span id="coins">0</span></div>
   <div class="pill">Cấp <span id="lv">1</span><span id="xpb"><i></i></span></div>
   <div class="pill"><span id="star">★</span><span id="rate">3.0</span></div>
+  <button id="snd" class="pill">Âm thanh</button>
   <button id="speed" class="pill">Tốc độ 1x</button>
 </header>
 <div id="banner" hidden>Đang sắp xếp quán, khách tạm dừng</div>
@@ -466,7 +467,7 @@ function spawnCustomer(){
  const ch=freeChairs().sort(()=>Math.random()-.5);
  for(const c of ch){const goal=(x,z)=>x===c.x&&z===c.z;if(!bfs(ex,H+2,goal))continue;
   const a=new Agent('cust');a.at(ex,H+2);agents.push(a);a.chair=c;rt(c).res=a;a.state='walk';
-  a.go(goal,()=>sit(a),()=>custLeave(a,false,true));return}
+  a.go(goal,()=>sit(a),()=>custLeave(a,false,true));sfx('bell');return}
  if(ch.length)warn('nochair','Khách không tới được ghế nào. Hãy chừa lối đi từ cửa vào bàn.');
 }
 function sit(a){const c=a.chair,t=chairTable(c);a.g.position.set(c.x,.24,c.z);a.sitting=true;if(t)a.g.rotation.y=Math.atan2(t.x-c.x,t.z-c.z);a.state='think';a.t=rnd(.8,1.8)}
@@ -475,7 +476,7 @@ function custLeave(a,happy,silent){
  if(a.state==='leave')return;a.state='leave';
  if(a.chair){const r=rt(a.chair);if(r.res===a)r.res=null}
  const o=a.order;if(o&&o.state!=='done'){o.cancelled=true}
- if(!happy&&!silent){S.rating=Math.max(1,S.rating-.25);a.say('Lâu quá!',null,true);floatAt(a.g.position,'Bỏ về','bad');setTimeout(()=>a.say(null),1500);save()}
+ if(!happy&&!silent){S.rating=Math.max(1,S.rating-.25);a.say('Lâu quá!',null,true);floatAt(a.g.position,'Bỏ về','bad');sfx('angry');setTimeout(()=>a.say(null),1500);save()}
  else a.say(null);
  a.g.position.y=0;a.sitting=false;a.spd=2.1;
  a.go(exitGoal,()=>a.remove(),()=>a.remove());
@@ -487,11 +488,11 @@ function serve(a,o){
 function pay(a){
  const o=a.order,frac=Math.max(0,a.pat/a.patMax),base=price(o.dish),tip=Math.round(base*Math.min(.5,style()/60)*frac),tot=base+tip;
  S.coins+=tot;S.served++;S.xp+=5+dlv(o.dish);S.rating=Math.min(5,S.rating+(5-S.rating)*.05*(.4+frac));
- floatAt(a.g.position,'+'+tot+' xu');
- while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;toast('Lên cấp '+S.lv+'! Có thêm đồ, món và chỗ cho nhân viên.')}
+ floatAt(a.g.position,'+'+tot+' xu');sfx('coin');
+ while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;sfx('level');toast('Lên cấp '+S.lv+'! Có thêm đồ, món và chỗ cho nhân viên.')}
  const r=rt(a.chair);r.dirty=true;if(o.mesh){o.mesh.children[1].material=M(0xb89a7a);o.mesh.children[1].scale.set(.4,1,.4);r.plate=o.mesh}
  o.state='done';
- if(Math.random()<.25){const k=pick(Object.keys(ING));S.ing[k]=(S.ing[k]||0)+1;setTimeout(()=>floatAt(a.g.position,'Tặng '+ING[k][0],'gift'),500)}
+ if(Math.random()<.25){const k=pick(Object.keys(ING));S.ing[k]=(S.ing[k]||0)+1;setTimeout(()=>{floatAt(a.g.position,'Tặng '+ING[k][0],'gift');sfx('gift')},500)}
  save();hud();custLeave(a,true);
 }
 
@@ -501,14 +502,14 @@ function stoveFree(s){return!rt(s).busy}
 function tryTake(a,o){
  o.waiter=a;a.state='busy';
  return a.go(seatGoal(o.cust.chair),()=>{o.waiter=null;if(o.cancelled){idle(a);return}
-   o.state='queued';o.cust.pat=Math.min(o.cust.patMax,o.cust.pat+o.cust.patMax*.5);a.say('Có ngay!');a.state='pause';a.t=.6},
+   o.state='queued';o.cust.pat=Math.min(o.cust.patMax,o.cust.pat+o.cust.patMax*.5);a.say('Có ngay!');sfx('order');a.state='pause';a.t=.6},
   ()=>{o.waiter=null;o.unreach=(o.unreach||0)+1;idle(a)});
 }
 function tryCook(a,o){
  const st=S.objs.filter(s=>role(s)==='stove'&&stoveFree(s));
  for(const s of st){rt(s).busy=o;o.stove=s;o.chef=a;a.state='busy';
   const ok=a.go(adjGoal([[s.x,s.z]]),()=>{if(o.cancelled){rt(s).busy=null;dropOrder(o);idle(a);return}
-    a.state='cook';a.cook=o;a.t=a.T=ctime(o.dish)*(ITEMS[s.t].speed||1);a.face(Math.atan2(s.x-a.g.position.x,s.z-a.g.position.z),1);const pot=objMeshes.get(s.id).userData.pot;pot.visible=true;pot.children[1].material=M(DM[o.dish].c)},
+    a.state='cook';a.cook=o;sfx('sizzle');a.t=a.T=ctime(o.dish)*(ITEMS[s.t].speed||1);a.face(Math.atan2(s.x-a.g.position.x,s.z-a.g.position.z),1);const pot=objMeshes.get(s.id).userData.pot;pot.visible=true;pot.children[1].material=M(DM[o.dish].c)},
    ()=>{rt(s).busy=null;o.stove=null;o.chef=null;idle(a)});
   if(ok)return true;}
  if(!S.objs.some(s=>role(s)==='stove'))warn('nostove','Quán chưa có bếp. Vào Xây dựng để đặt bếp.');
@@ -527,7 +528,7 @@ function carryOn(a){const o=a.carry;
  if(o.cancelled){o.mesh.removeFromParent();a.carry=null;dropOrder(o);idle(a);return true}
  a.state='busy';
  return a.go(seatGoal(o.cust.chair),()=>{a.carry=null;if(o.cancelled){o.mesh.removeFromParent();dropOrder(o);idle(a);return}
-   serve(o.cust,o);dropOrder(o);a.state='pause';a.t=.4},()=>{a.state='idle'});
+   serve(o.cust,o);sfx('serve');dropOrder(o);a.state='pause';a.t=.4},()=>{a.state='idle'});
 }
 function tryClean(a){
  const c=S.objs.find(o=>role(o)==='chair'&&rt(o).dirty&&!rt(o).cleaner);if(!c)return false;
@@ -565,7 +566,7 @@ function tick(dt){
   }else{
    if(a.state==='idle'&&!a.walking){a.think-=dt;if(a.think<=0){a.think=.35;staffThink(a)}}
    else if(a.state==='pause'){a.t-=dt;if(a.t<=0)idle(a)}
-   else if(a.state==='cook'){a.t-=dt;const o=a.cook;a.say(DM[o.dish].n,1-a.t/a.T);if(a.t<=0){a.cook=null;o.chef=null;const s=o.stove;rt(s).busy=null;hidePot(s);if(o.cancelled)dropOrder(o);else{o.state='ready';const n=orders.filter(q=>q.state==='ready'&&q.stove===s).length-1;o.mesh=bowl(DM[o.dish].c);o.mesh.position.set(s.x+.25-(n%3)*.25,.85,s.z+.22-Math.floor(n/3)*.2);scene.add(o.mesh)}idle(a)}}
+   else if(a.state==='cook'){a.t-=dt;const o=a.cook;a.say(DM[o.dish].n,1-a.t/a.T);if(a.t<=0){a.cook=null;o.chef=null;const s=o.stove;rt(s).busy=null;hidePot(s);if(o.cancelled)dropOrder(o);else{sfx('ready');o.state='ready';const n=orders.filter(q=>q.state==='ready'&&q.stove===s).length-1;o.mesh=bowl(DM[o.dish].c);o.mesh.position.set(s.x+.25-(n%3)*.25,.85,s.z+.22-Math.floor(n/3)*.2);scene.add(o.mesh)}idle(a)}}
    else if(a.state==='clean'){a.t-=dt;if(a.t<=0){const r=rt(a.cleanC);if(r.plate){r.plate.removeFromParent();r.plate=null}r.dirty=false;r.cleaner=null;idle(a)}}
   }
  }
@@ -590,6 +591,48 @@ function frame(now){
  for(const a of agents)if(!a.bub.hidden){const[x,y]=screenAt(tmpV.set(a.g.position.x,a.g.position.y+(a.kind==='chef'?1.55:1.2),a.g.position.z));a.bub.style.left=x+'px';a.bub.style.top=y+'px'}
  requestAnimationFrame(frame);
 }
+
+/* ---------- Âm thanh (tự tổng hợp bằng Web Audio, không cần file) ---------- */
+const SK='nhvv-sound';let sndMode=2;try{const v=localStorage.getItem(SK);if(v!=null)sndMode=+v}catch(e){}
+let AC=null,master=null,musicBus=null,noiseBuf=null,mNext=0,mStep=0;
+function audio(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);musicBus=AC.createGain();musicBus.gain.value=.16;musicBus.connect(master);
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ if(AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+function tone(f,t,dur,type='triangle',vol=.25,dest=master,slide=0){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05)}
+function noise(t,dur,vol,freq=3000){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;s.loop=true;f.type='bandpass';f.frequency.value=freq;f.Q.value=.8;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.05)}
+const SFX={
+ coin:t=>{tone(988,t,.1,'square',.08);tone(1319,t+.07,.28,'square',.08)},
+ bell:t=>{tone(1568,t,.7,'sine',.16);tone(2349,t,.45,'sine',.06);tone(1568,t+.16,.6,'sine',.1)},
+ pop:t=>{tone(420,t,.12,'triangle',.25,master,2.2);noise(t,.05,.08,1800)},
+ click:t=>tone(740,t,.06,'triangle',.12),
+ order:t=>{tone(880,t,.08,'sine',.14);tone(1175,t+.07,.12,'sine',.14)},
+ sizzle:t=>noise(t,.9,.07,5200),
+ ready:t=>{tone(1047,t,.18,'triangle',.16);tone(1568,t+.09,.3,'triangle',.12)},
+ serve:t=>{tone(659,t,.1,'triangle',.16);tone(784,t+.08,.1,'triangle',.16);tone(1047,t+.16,.22,'triangle',.16)},
+ angry:t=>{tone(220,t,.22,'sawtooth',.08,master,.7);tone(185,t+.18,.3,'sawtooth',.08,master,.7)},
+ level:t=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,t+i*.09,.35,'square',.07))},
+ gift:t=>{[1319,1568,2093].forEach((f,i)=>tone(f,t+i*.07,.3,'sine',.1))}};
+function sfx(k){if(sndMode<1||!AC||AC.state!=='running')return;try{SFX[k](AC.currentTime+.01)}catch(e){}}
+// nhạc nền: vòng hợp âm C - Am - F - G, giai điệu ngũ cung tự viết
+const N=s=>440*Math.pow(2,(s-69)/12);
+const CH=[[48,60,64,67],[45,57,60,64],[41,57,60,65],[43,55,59,62]];
+const MEL=[72,76,79,76,74,72,69,72, 69,72,76,74,72,69,67,69, 65,69,72,74,72,69,67,65, 67,71,74,72,71,67,62,67,
+           76,79,81,79,76,74,72,74, 72,69,72,76,79,76,72,69, 69,72,74,72,69,67,65,67, 67,69,71,74,72,0,72,0];
+function musicTick(){if(!AC||sndMode<2||AC.state!=='running'||document.hidden)return;const spb=60/116/2;
+ if(mNext<AC.currentTime)mNext=AC.currentTime+.05;
+ while(mNext<AC.currentTime+.35){const st=mStep%64,bar=Math.floor(st/8)%4,ch=CH[bar],t=mNext;
+  if(st%8===0)tone(N(ch[0]),t,spb*7,'sine',.5,musicBus);
+  if(st%8===4)tone(N(ch[0]+7),t,spb*3,'sine',.35,musicBus);
+  if(st%2===1)ch.slice(1).forEach(n=>tone(N(n),t,spb*.9,'triangle',.12,musicBus));
+  const m=MEL[st];if(m&&(st%2===0||Math.random()<.5))tone(N(m),t,spb*1.6,'square',.12,musicBus);
+  if(st%4===2)noise(t,.04,.02,8000);
+  mNext+=spb;mStep++}}
+setInterval(musicTick,120);
+const SLBL=['Tắt tiếng','Chỉ hiệu ứng','Nhạc + hiệu ứng'];
+function soundBtn(){$('snd').textContent=SLBL[sndMode]}
+$('snd').onclick=()=>{sndMode=(sndMode+2)%3;try{localStorage.setItem(SK,sndMode)}catch(e){}audio();soundBtn();mNext=0;sfx('click')};
+addEventListener('pointerdown',()=>audio(),{capture:true});
+document.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.id!=='snd')sfx('click')});
 
 /* ---------- HUD ---------- */
 function hud(){$('coins').textContent=S.coins.toLocaleString('vi-VN');$('lv').textContent=S.lv;$('xpb').firstChild.style.width=Math.min(100,S.xp/need(S.lv)*100)+'%';$('rate').textContent=S.rating.toFixed(1)}
@@ -659,9 +702,9 @@ function hover(e){if(!building)return;hl.visible=false;if(ghost)ghost.visible=fa
 function buildClick(e){
  if(tool==='place'){if(cat==='theme')return;const it=ITEMS[sel];
   if(layer(sel)==='wall'){const w=wallHit(e);if(!w){toast('Chạm lên tường để treo');return}if(!wallOk(w.side,w.s)){toast('Chỗ này có cửa sổ hoặc đồ khác rồi');return}if(S.coins<it.p){toast('Chưa đủ xu');return}
-   S.coins-=it.p;S.objs.push({id:++S.nid,t:sel,side:w.side,s:w.s});syncObjs();hud();save();return}
+   S.coins-=it.p;sfx('pop');S.objs.push({id:++S.nid,t:sel,side:w.side,s:w.s});syncObjs();hud();save();return}
   const t=tileAt(e);if(!t)return;const[x,z]=t;if(!canPlace(sel,x,z)){toast('Không đặt được ở đây');return}if(S.coins<it.p){toast('Chưa đủ xu');return}
-  S.coins-=it.p;S.objs.push({id:++S.nid,t:sel,x,z,r:0});syncObjs();hud();save();return}
+  S.coins-=it.p;sfx('pop');S.objs.push({id:++S.nid,t:sel,x,z,r:0});syncObjs();hud();save();return}
  if(tool==='move'&&held){
   if(held.side){const w=wallHit(e);if(!w||!wallOk(w.side,w.s,held)){toast('Không treo được ở đây');return}held.side=w.side;held.s=w.s}
   else{const t=tileAt(e);if(!t||!canPlace(held.t,t[0],t[1],held)){toast('Không đặt được ở đây');return}held.x=t[0];held.z=t[1]}
@@ -720,7 +763,7 @@ function start(d,fresh){
  hud();save();
 }
 window.claude?.hot?.snapshot?.(()=>S);
-const boot=d=>{start(d&&d.v===1?d:null);window.__ok=true;$('loading').remove();requestAnimationFrame(frame)};
+const boot=d=>{start(d&&d.v===1?d:null);soundBtn();window.__ok=true;$('loading').remove();requestAnimationFrame(frame)};
 const fontsReady=Promise.race([document.fonts.load('800 40px "Baloo 2"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
 fontsReady.then(()=>{window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{})});
 window.__game={get S(){return S},agents,orders,tick,cam,controls};

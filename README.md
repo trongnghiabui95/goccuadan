@@ -6,6 +6,7 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Khách chibi tự vào tìm ghế, gọi món, chờ (có thanh kiên nhẫn), ăn, trả tiền và tiền boa.
 - Bồi bàn, đầu bếp, người dọn dẹp tự nhận việc.
 - Mua nguyên liệu ở Chợ để mở và nâng cấp 8 món Việt, lên cấp, mở rộng quán từ 8 lên 12 ô.
+- Có nhạc nền và tiếng hiệu ứng tự tổng hợp bằng Web Audio (nút bật tắt ở góc trên).
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
 
 Toàn bộ game nằm trong một file: `public/index.html` (Three.js tải từ CDN jsDelivr).
