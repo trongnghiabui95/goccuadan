@@ -2,7 +2,7 @@
 
 Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu isometric hoạt hình có viền.
 
-- Bày bàn ghế, bếp, cây, thảm, đèn, bể cá, piano trên lưới ô.
+- Cửa hàng chia 5 nhóm có ảnh xem trước: Bàn ghế, Bếp (bếp xịn nấu nhanh hơn), Trang trí, Treo tường, Tường & sàn. Hơn 40 món, đặt, dời, xoay, bán lại.
 - Khách chibi tự vào tìm ghế, gọi món, chờ (có thanh kiên nhẫn), ăn, trả tiền và tiền boa.
 - Bồi bàn, đầu bếp, người dọn dẹp tự nhận việc.
 - Mua nguyên liệu ở Chợ để mở và nâng cấp 8 món Việt, lên cấp, mở rộng quán từ 8 lên 12 ô.
