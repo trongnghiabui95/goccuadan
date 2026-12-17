@@ -8,6 +8,8 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Vườn rau trước quán: gieo hạt (rau, hành, đậu xanh, gạo, cà phê), cây lớn theo thời gian thật, chạm để thu hoạch.
 - Quà mỗi ngày khi mở game.
 - Đầu bếp khuấy nồi có lửa, nhân viên rảnh thì đi lại, khách ăn có động tác và hiện tim khi vui.
+- Khách có nét mặt thay đổi: vui, nhai khi ăn, lo lắng đổ mồ hôi khi chờ lâu, giận khi bỏ về, kèm biểu tượng nổi trên đầu.
+- Cảnh phố quanh quán: dãy nhà phố có mái hiên và bảng hiệu, xe hơi và xe máy chạy trên đường, người đi bộ dắt chó, xe bánh mì, trạm xe buýt, ao vịt, sân chơi, bướm bay, công viên bên kia đường.
 - Mua nguyên liệu ở Chợ để mở và nâng cấp 8 món Việt, lên cấp, mở rộng quán từ 8 lên 12 ô.
 - Có nhạc nền và tiếng hiệu ứng tự tổng hợp bằng Web Audio (nút bật tắt ở góc trên).
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
