@@ -61,3 +61,37 @@ test('Hub phát nước đi cho người chơi khác', () => {
   hub.disconnect('b');
   assert.equal(inbox.a.findLast((m) => m.type === 'table').table.result.winner, 'w');
 });
+
+test('máy chủ WebSocket cho hai người đánh cờ', async () => {
+  const { default: WebSocket } = await import('ws');
+  const { startServer } = await import('../server/index.js');
+  const { server, wss, port } = await startServer(0);
+  const open = (name) => new Promise((res) => {
+    const ws = new WebSocket(`ws://localhost:${port}/ws`);
+    const inbox = [];
+    ws.on('message', (d) => inbox.push(JSON.parse(d)));
+    ws.on('open', () => { ws.send(JSON.stringify({ type: 'join', name })); res({ ws, inbox }); });
+  });
+  const wait = async (c, pred) => {
+    for (let i = 0; i < 100; i++) {
+      const m = c.inbox.find(pred);
+      if (m) return m;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('hết giờ chờ');
+  };
+  const A = await open('An');
+  const B = await open('Bình');
+  await wait(A, (m) => m.type === 'welcome');
+  await wait(B, (m) => m.type === 'welcome');
+  A.ws.send(JSON.stringify({ type: 'sit', table: 3, seat: 'w' }));
+  B.ws.send(JSON.stringify({ type: 'sit', table: 3, seat: 'b' }));
+  await wait(A, (m) => m.type === 'table' && m.table.status === 'playing');
+  A.ws.send(JSON.stringify({ type: 'move', from: 'd2', to: 'd4' }));
+  const upd = await wait(B, (m) => m.type === 'table' && m.table.lastMove?.san === 'd4');
+  assert.equal(upd.table.turn, 'b');
+  A.ws.close();
+  B.ws.close();
+  wss.close();
+  server.close();
+});

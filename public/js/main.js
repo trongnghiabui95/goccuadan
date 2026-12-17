@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Chess } from 'chess.js';
 import { createWorld, makeAvatar, animateAvatar, seatPos, setLabelText, TABLES, TABLE_H, BOUNDS } from './world.js';
 import { renderPieces, renderMarks, localToSquare } from './board.js';
-import { hostCafe, joinCafe, normalizeCode } from './net.js';
+import { hostCafe, joinCafe, normalizeCode, hasServer, joinServer } from './net.js';
 
 const COLORS = ['#e76f51', '#2a9d8f', '#e9c46a', '#8ab17d', '#6d597a', '#457b9d', '#f4a261', '#d62828'];
 const $ = (id) => document.getElementById(id);
@@ -46,9 +46,18 @@ if (urlRoom) {
   $('enter').classList.add('primary');
   $('host').classList.remove('primary');
 }
-$('name').addEventListener('keydown', (e) => e.key === 'Enter' && (urlRoom ? enter() : host()));
+$('name').addEventListener('keydown', (e) => e.key === 'Enter' && (urlRoom && !serverMode ? enter() : host()));
 $('code').addEventListener('keydown', (e) => e.key === 'Enter' && enter());
 $('host').onclick = host;
+let serverMode = false;
+(new URLSearchParams(location.search).has('peer') ? Promise.resolve(false) : hasServer()).then((yes) => {
+  if (!yes || myId) return;
+  // Có máy chủ: chỉ có một quán chung, không cần mã quán
+  serverMode = true;
+  document.querySelectorAll('.or, .joinRow').forEach((el) => el.classList.add('hidden'));
+  $('host').textContent = 'Vào quán';
+  $('host').classList.add('primary');
+});
 $('enter').onclick = enter;
 $('invite').onclick = copyInvite;
 
@@ -63,6 +72,7 @@ function busy(on, text = '') {
 }
 
 async function host() {
+  if (serverMode) return enterServer();
   const name = playerName();
   busy(true, 'Đang mở quán…');
   try {
@@ -72,6 +82,17 @@ async function host() {
     history.replaceState(null, '', inviteLink());
   } catch (err) {
     busy(false, 'Không mở được quán (' + (err.type || err.message) + '). Thử lại nhé.');
+  }
+}
+
+async function enterServer() {
+  const name = playerName();
+  busy(true, 'Đang vào quán…');
+  try {
+    net = await joinServer(handle, () => setStatus('Mất kết nối với máy chủ. Tải lại trang để vào lại.'));
+    net.send({ type: 'join', name, color: pickedColor });
+  } catch (err) {
+    busy(false, err.message + '. Máy chủ miễn phí có thể đang khởi động, đợi 1 phút rồi thử lại.');
   }
 }
 
@@ -95,6 +116,7 @@ async function enter() {
 
 function inviteLink() {
   const u = new URL(location.href);
+  if (serverMode) { u.search = ''; return u.toString(); }
   u.search = '';
   u.searchParams.set('room', roomCode);
   const peer = new URLSearchParams(location.search).get('peer');
@@ -124,11 +146,11 @@ function handle(msg) {
       msg.tables.forEach(updateTable);
       $('join').classList.add('hidden');
       ['hud', 'help', 'chat', 'invite'].forEach((id) => $(id).classList.remove('hidden'));
-      $('invite').textContent = `Mã quán ${roomCode} · Mời bạn`;
+      $('invite').textContent = serverMode ? 'Mời bạn' : `Mã quán ${roomCode} · Mời bạn`;
       const p = me().data;
       camYaw = 0;
       setStatus(`Chào ${p.name}! Đi tới một bàn và bấm vào ghế để ngồi.`);
-      if (net.code) toast('Bạn là chủ quán: giữ trang này mở để bạn bè chơi được');
+      if (net.code && !serverMode) toast('Bạn là chủ quán: giữ trang này mở để bạn bè chơi được');
       break;
     }
     case 'player':

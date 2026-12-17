@@ -1,8 +1,7 @@
 name: Deploy GitHub Pages
 
+# Chạy tay trong tab Actions (sau khi bật Settings → Pages → Source: GitHub Actions)
 on:
-  push:
-    branches: [main, claude/project-thread-wkm4ks]
   workflow_dispatch:
 
 permissions:

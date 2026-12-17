@@ -4,9 +4,9 @@ Một khu vườn cờ nhỏ chạy trên trình duyệt: dạo quanh, chọn b�
 
 - **Cảnh 3D:** Three.js, toàn bộ dựng bằng hình khối đơn giản (không cần tải mô hình ngoài).
 - **Luật cờ:** chess.js. Máy chủ kiểm tra mọi nước đi, nên không gian lận được từ trình duyệt.
-- **Chơi online:** kết nối ngang hàng (WebRTC) bằng PeerJS. Không cần máy chủ riêng: trình duyệt của người **mở quán** giữ trạng thái quán và kiểm tra nước đi, bạn bè vào bằng link mời có mã quán. Máy chủ bắt cặp dùng dịch vụ miễn phí `0.peerjs.com`.
-
-Vì vậy cả game là một trang tĩnh, đưa lên **GitHub Pages** miễn phí bằng GitHub Actions.
+- **Chơi online**, hai chế độ, game tự nhận biết:
+  - **Có máy chủ** (Render hoặc chạy trên máy): Node.js + WebSocket, mọi người vào chung một quán. Máy chủ kiểm tra mọi nước đi.
+  - **Không có máy chủ** (GitHub Pages): nối trực tiếp WebRTC bằng PeerJS. Một người bấm "Mở quán mới" và giữ trang mở, bạn bè vào bằng link mời có mã quán.
 
 ## Chạy trên máy
 
@@ -17,9 +17,7 @@ npm install
 npm start
 ```
 
-Mở http://localhost:3000, bấm **Mở quán mới**, rồi bấm nút **Mã quán · Mời bạn** ở góc trên để lấy link mời. Mở link đó ở tab khác (hoặc gửi cho bạn bè) để vào cùng quán.
-
-Thử khi không có Internet: chạy thêm `npm run peer` (máy chủ bắt cặp trên máy) và mở `http://localhost:3000/?peer=localhost:9000`.
+Mở http://localhost:3000, bấm **Vào quán**. Mở thêm một tab (hoặc cửa sổ ẩn danh) với tên khác để thử hai người chơi. Người cùng mạng Wi-Fi vào bằng `http://<IP-máy-bạn>:3000`.
 
 Chạy kiểm thử: `npm test`.
 
@@ -36,13 +34,26 @@ Chạy kiểm thử: `npm test`.
 
 Rời bàn hoặc mất kết nối giữa ván thì đối thủ được tính thắng. **Người mở quán phải giữ trang mở**: đóng trang là quán đóng với mọi người.
 
-## Đưa lên mạng miễn phí (GitHub Pages)
+## Đưa lên mạng miễn phí: Render (khuyên dùng)
 
-Repo đã có sẵn workflow `.github/workflows/pages.yml`: mỗi lần đẩy code lên, GitHub Actions chạy kiểm thử, dựng thư mục `_site` và đưa lên GitHub Pages.
+1. Đăng nhập https://dashboard.render.com bằng GitHub.
+2. Bấm **New → Web Service**, chọn repo `goccuadan` (lần đầu cần bấm cấp quyền cho Render đọc repo).
+3. Điền: **Branch** là nhánh chứa code, **Language** `Node`, **Build Command** `npm ci`, **Start Command** `npm start`, **Instance Type** `Free`.
+4. Bấm **Deploy Web Service**. Khoảng 2–3 phút sau có link dạng `https://goccuadan-xxxx.onrender.com`.
 
-Bật một lần: vào **Settings → Pages → Build and deployment → Source** chọn **GitHub Actions**. Sau đó vào tab **Actions**, chạy lại workflow "Deploy GitHub Pages" nếu lần đầu bị lỗi. Link chơi có dạng `https://<tên-github>.github.io/goccuadan/`.
+Cách khác: **New → Blueprint**, chọn repo, Render tự đọc file `render.yaml`.
 
-Giới hạn của cách nối trực tiếp: một số mạng (4G của vài nhà mạng, mạng công ty) chặn WebRTC nên có người không vào được. Khi đó cần một máy chủ thật, ví dụ Cloudflare Workers + Durable Objects (có gói miễn phí).
+Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói Free ngủ sau 15 phút không có ai vào; người vào đầu tiên chờ khoảng 1 phút. Muốn không ngủ thì nâng lên gói trả phí.
+
+## Cách khác: GitHub Pages (không cần máy chủ)
+
+Repo có sẵn workflow `.github/workflows/pages.yml` để dựng trang tĩnh `_site` và đưa lên GitHub Pages. Trang này dùng chế độ nối trực tiếp (PeerJS).
+
+Bật một lần: vào **Settings → Pages → Build and deployment → Source** chọn **GitHub Actions**. Sau đó vào tab **Actions**, chọn "Deploy GitHub Pages" → **Run workflow**. Link chơi có dạng `https://<tên-github>.github.io/goccuadan/`.
+
+Giới hạn của cách nối trực tiếp: một số mạng (4G của vài nhà mạng, mạng công ty) chặn WebRTC nên có người không vào được. Khi đó dùng Render như trên.
+
+Thử chế độ nối trực tiếp trên máy: chạy `npm run peer` song song với `npm start`, rồi mở `http://localhost:3000/?peer=localhost:9000` (có `?peer=` thì trang bỏ qua máy chủ và dùng PeerJS).
 
 ## Cấu trúc
 
@@ -54,9 +65,9 @@ public/js/net.js    kết nối PeerJS: mở quán / vào quán
 public/js/world.js  cảnh vườn, bàn ghế, nhân vật
 public/js/board.js  quân cờ 3D, đánh dấu ô
 public/js/main.js   kết nối, điều khiển, camera
-server/index.js     máy chủ thử trên máy (chỉ phục vụ trang tĩnh)
+server/index.js     máy chủ web + WebSocket (Render)
 scripts/            dựng _site cho Pages, máy chủ PeerJS thử
 test/               kiểm thử
 ```
 
-Mọi trạng thái nằm trong trình duyệt của chủ quán: đóng trang là quán trống. Đây là bản thử, chưa có tài khoản, xếp hạng hay cờ tướng.
+Mọi trạng thái nằm trong bộ nhớ (máy chủ hoặc trình duyệt chủ quán): khởi động lại là quán trống. Đây là bản thử, chưa có tài khoản, xếp hạng hay cờ tướng.

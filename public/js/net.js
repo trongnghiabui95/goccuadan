@@ -96,3 +96,28 @@ export function joinCafe(code, onMessage, onClose) {
     });
   });
 }
+
+// Chế độ máy chủ (Render): mọi người vào chung một quán qua WebSocket.
+export async function hasServer() {
+  try {
+    const r = await fetch('./api/mode', { cache: 'no-store' });
+    return r.ok && (await r.json()).mode === 'server';
+  } catch {
+    return false;
+  }
+}
+
+export function joinServer(onMessage, onClose) {
+  return new Promise((resolve, reject) => {
+    const url = new URL('./ws', location.href);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(url);
+    let opened = false;
+    ws.onopen = () => {
+      opened = true;
+      resolve({ send: (msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg)), close: () => ws.close() });
+    };
+    ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+    ws.onclose = () => (opened ? onClose() : reject(new Error('Không kết nối được máy chủ')));
+  });
+}
