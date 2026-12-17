@@ -19,7 +19,7 @@ button:disabled{opacity:.45;cursor:default}
 button.on{background:var(--coral);color:#fff}
 #hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap;pointer-events:none}
 #hud>*{pointer-events:auto}
-#name{font-weight:800;font-size:clamp(20px,4vw,30px);line-height:1;color:#fff;background:var(--teal);padding:8px 14px 6px;border-radius:16px;box-shadow:0 4px 0 var(--teal2)}
+#name{font-weight:800;font-size:clamp(15px,2.6vw,24px);line-height:1;color:#fff;background:var(--teal);padding:7px 12px 5px;border-radius:13px;box-shadow:0 3px 0 var(--teal2)}
 .pill{background:#fffdf8;border-radius:999px;padding:4px 12px;font-weight:700;box-shadow:0 3px 0 #0002;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe88a,#f0a800);box-shadow:inset 0 -2px 0 #c98200}
 #xpb{width:70px;height:8px;border-radius:4px;background:#0001;overflow:hidden}#xpb i{display:block;height:100%;background:var(--coral);width:0}
@@ -47,7 +47,7 @@ button.on{background:var(--coral);color:#fff}
 .bub.angry{background:#ffe0d8;color:#b3261e}.bub.angry:after{border-top-color:#ffe0d8}
 .fl{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:18px;color:#0f7a35;text-shadow:0 2px 0 #fff;animation:up 1.4s ease-out forwards}
 .fl.bad{color:#c62828}.fl.love{color:#ff4f8b;font-size:28px}
-.bub.plot{font-size:13px;background:#fffbe8}.bub.plot.ripe{background:#ffe14d;animation:pulse 1s infinite alternate}.bub.plot.empty{opacity:.75}
+.bub.plot{font-size:13px;background:#fffbe8}.bub.plot.ripe{background:#ffe14d;animation:pulse 1s infinite alternate}.bub.plot.empty{opacity:.85;width:24px;height:24px;padding:0;border-radius:50%;font-size:19px;line-height:23px;color:#3f8f3a}
 @keyframes pulse{to{transform:translate(-50%,-110%)}}.fl.gift{color:#7b3fbf}
 @keyframes up{to{transform:translate(-50%,-220%);opacity:0}}
 #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;z-index:5}
@@ -840,7 +840,7 @@ function updateGarden(){if(!S.garden)return;
  plots.forEach((pl,i)=>{const p=S.garden[i],st=cropStage(p);
   if(st!==pl.stage){pl.pg.clear();if(st>=0)pl.pg.add(plantMesh(p.k,st));pl.stage=st}
   pl.pg.scale.setScalar(st===3?1+Math.sin(clock*4+i)*.04:1);
-  let txt,bar=null;if(!p)txt='Gieo hạt';else if(st===3)txt='Thu hoạch!';else{const T=SEEDS[p.k][2];txt=SEEDS[p.k][0];bar=Math.min(1,(Date.now()-p.at)/1000/T)}
+  let txt,bar=null;if(!p)txt='+';else if(st===3)txt='Thu hoạch!';else{const T=SEEDS[p.k][2];txt=SEEDS[p.k][0];bar=Math.min(1,(Date.now()-p.at)/1000/T)}
   if(txt!==pl.txt){pl.lbl.innerHTML='';const b=document.createElement('b');b.textContent=txt;pl.lbl.append(b);if(bar!=null){const ii=document.createElement('i');ii.append(document.createElement('s'));pl.lbl.append(ii)}pl.txt=txt;pl.lbl.classList.toggle('ripe',st===3);pl.lbl.classList.toggle('empty',!p)}
   if(bar!=null){const s=pl.lbl.querySelector('s');if(s)s.style.width=bar*100+'%'}
   pl.lbl.hidden=building;const[sx,sy]=screenAt(tmpV.set(pl.x,.6,pl.z));pl.lbl.style.left=sx+'px';pl.lbl.style.top=sy+'px'})}
