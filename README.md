@@ -72,8 +72,8 @@ test/               kiểm thử
 
 Mọi trạng thái nằm trong bộ nhớ (máy chủ hoặc trình duyệt chủ quán): khởi động lại là quán trống. Đây là bản thử, chưa có tài khoản, xếp hạng hay cờ tướng.
 
-## Quán Mây Vui (game thử, thư mục `public/quan-may-vui/`)
+## Nhà Hàng Vui Vãi (game thử, thư mục `public/quan-may-vui/`)
 
-Game quản lý nhà hàng 3D chơi một mình, một file HTML duy nhất (Three.js tải từ CDN). Bày bàn ghế, bếp, đồ trang trí; khách bánh bao tự vào gọi món; bồi bàn, đầu bếp, người dọn dẹp tự làm việc; mua nguyên liệu ở Chợ để mở và nâng cấp món; lên cấp và mở rộng quán. Lưu tiến trình trong trình duyệt.
+Game quản lý nhà hàng 3D chơi một mình, một file HTML duy nhất (Three.js tải từ CDN). Bày bàn ghế, bếp, đồ trang trí; khách chibi tự vào gọi món; bồi bàn, đầu bếp, người dọn dẹp tự làm việc; mua nguyên liệu ở Chợ để mở và nâng cấp món; lên cấp và mở rộng quán. Lưu tiến trình trong trình duyệt.
 
 Khi chạy `npm start`, mở http://localhost:3000/quan-may-vui/. Có thể mở trực tiếp file `public/quan-may-vui/index.html` trong trình duyệt.
