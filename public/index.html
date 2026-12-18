@@ -31,7 +31,10 @@ button.on{background:var(--coral);color:#fff}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}
 #bar button{background:var(--teal);color:#fff;font-weight:700;box-shadow:0 4px 0 var(--teal2)}
 #build{position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:#fffdf8;box-shadow:0 -4px 20px #0002;border-radius:20px 20px 0 0;padding:10px 12px 12px}
-#build .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#build .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#build .tb{display:flex;align-items:center;gap:5px;font-weight:700;min-height:40px;padding:4px 12px 4px 9px;background:#f1e6d2;box-shadow:0 3px 0 #0001}#build .tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#build .tb.on{background:var(--coral);color:#fff;box-shadow:0 3px 0 #c4482b}
+#bDone{background:var(--teal);color:#fff;font-weight:800;box-shadow:0 3px 0 var(--teal2);margin-left:auto;display:flex;align-items:center;gap:4px;min-height:40px;padding:4px 12px}#bDone svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:420px){#build .tb{padding:4px 8px 4px 6px;font-size:13.5px;gap:3px}#build .row{gap:4px}#bDone span{display:none}#bDone{padding:4px 10px}}#build .note{order:9;flex-basis:100%;margin:2px 0 0;font-size:13px}
 #build .note{font-size:14px;opacity:.75;margin-left:auto}
 #cat{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scroll-snap-type:x mandatory}
 #cat button{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.15;padding:6px 8px 8px;width:108px;gap:2px}
@@ -54,7 +57,7 @@ button.on{background:var(--coral);color:#fff}
 #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;z-index:5}
 #toast div{background:var(--ink);color:#fff;padding:6px 14px;border-radius:12px;font-weight:600;animation:tin 3.2s forwards;max-width:90vw;text-align:center}
 @keyframes tin{0%{opacity:0;transform:translateY(-8px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
-#banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--sun);padding:4px 14px;border-radius:12px;font-weight:700}
+#banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--sun);padding:3px 14px;border-radius:12px;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 3px 0 #0002}@media(max-width:600px){#banner{top:auto;bottom:calc(58vh + 8px)}}
 #sheet{position:fixed;inset:0;background:#3b241666;display:flex;align-items:flex-end;justify-content:center;z-index:10}
 #sheet .card{background:var(--cream);width:min(720px,100%);max-height:82vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px 24px}
 #sheet h2{margin:0;font-size:32px;line-height:1.05}
@@ -68,13 +71,49 @@ button.on{background:var(--coral);color:#fff}
 .chip{font-size:13px;border-radius:999px;padding:1px 9px;background:#eaf6f3;color:var(--teal2);font-weight:600}.chip.no{background:#ffe7df;color:#b3261e}
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .ing{background:#fff;border-radius:14px;padding:8px 10px}.ing b{display:block}.ing small{opacity:.75}.ing div{display:flex;gap:6px;margin-top:4px}.ing button{flex:1;padding:4px 6px}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#ffe3bd;font-size:24px;font-weight:700;z-index:20;text-align:center;padding:20px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#ffe3bd;font-size:24px;font-weight:700;z-index:20;text-align:center;padding:20px}
+#bar{gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));flex-wrap:nowrap}
+#bar button.nb{flex:0 1 92px;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:18px;background:#fffdf8;color:var(--ink);box-shadow:0 4px 0 #0000001f,0 6px 14px #0000001a;font-size:13px;font-weight:800;line-height:1.1}
+#bar .nb i{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--c);box-shadow:inset 0 -3px 0 #0002}
+#bar .nb svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#bar .nb:active{transform:translateY(2px);box-shadow:0 2px 0 #0000001f}
+@media(max-width:420px){#bar button.nb{font-size:11.5px;padding:5px 2px 4px}#bar .nb i{width:36px;height:36px}}
+#sheet .card{animation:slide .22s ease-out;padding:0 0 24px;background:linear-gradient(#fff5e6,#fff1dc)}
+@keyframes slide{from{transform:translateY(40px);opacity:.4}}
+#sheet .top{position:sticky;top:0;z-index:2;margin:0;padding:12px 14px;background:var(--hc,var(--teal));color:#fff;border-radius:22px 22px 0 0;box-shadow:0 3px 0 #0001}
+#sheet .top .hi{width:40px;height:40px;border-radius:12px;background:#ffffff33;display:grid;place-items:center}#sheet .top .hi svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#sheet h2{font-size:26px}
+#sheet #sClose{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:#ffffff33;color:#fff;font-size:22px;box-shadow:none}
+#sBody{padding:12px 14px 0}#sBody>p.lead{margin:0 0 10px;font-size:14px;opacity:.8}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cd{position:relative;background:#fff;border-radius:18px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;box-shadow:0 3px 0 #0000000f;border:2px solid transparent}
+.cd.sel{border-color:var(--coral);background:#fffaf6}.cd.lk{background:#ffffffaa}.cd.lk img.pic{filter:grayscale(1) opacity(.55)}
+.cd img.pic{width:100%;aspect-ratio:1.25;object-fit:contain;border-radius:14px;background:radial-gradient(circle at 50% 60%,#fff 0,#f6ecd9 75%)}
+.cd .nm{font-weight:800;font-size:17px;line-height:1.1}
+.cd .mt{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700;opacity:.85}.cd .mt span{display:flex;align-items:center;gap:3px;background:#f6efe2;border-radius:999px;padding:0 8px}
+.cd .coin{width:14px;height:14px}
+.cd .bd{position:absolute;top:8px;right:8px;background:var(--teal);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px}
+.cd .bd.hot{background:var(--coral)}
+.cd .st{color:#f0a800;letter-spacing:1px;font-size:14px;line-height:1}.cd .st b{color:#e2d6c0;font-weight:400}
+.cd .ac{display:flex;gap:6px;margin-top:auto}.cd .ac button{flex:1;min-height:38px;padding:4px 4px;font-size:13.5px;font-weight:700;white-space:nowrap}
+.cd .ac .pri{background:var(--teal);color:#fff;box-shadow:0 3px 0 var(--teal2)}
+.cd .ac .on{background:var(--coral);color:#fff;box-shadow:0 3px 0 #c4482b}
+.nd{display:flex;gap:4px;flex-wrap:wrap}.nd span{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;background:#eaf6f3;color:var(--teal2);border-radius:10px;padding:0 6px 0 2px}.nd span.no{background:#ffe7df;color:#b3261e}.nd img{width:22px;height:22px}
+.cd p{margin:0;font-size:13px;opacity:.75;line-height:1.25}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}.tile{background:#fff;border-radius:16px;padding:8px 12px}.tile b{display:block;font-size:24px;line-height:1.1}.tile small{opacity:.7;font-size:13px}
+.grow{background:#fff;border-radius:18px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}.grow svg{width:130px;height:90px}
+.danger{margin-top:14px;display:flex;align-items:center;gap:10px;font-size:13px;opacity:.85}.danger button{margin-left:auto;background:#ffe7df;color:#b3261e;min-height:38px}
+#loading{background:radial-gradient(circle at 50% 40%,#fff6e3,#ffd9a8);flex-direction:column;gap:14px}
+#loading .lg{font-size:clamp(30px,8vw,54px);font-weight:800;color:#fff;background:var(--teal);padding:10px 26px 6px;border-radius:24px;box-shadow:0 6px 0 var(--teal2);transform:rotate(-3deg)}
+#loading .sp2{width:46px;height:46px;border-radius:50%;border:6px solid #ffffff99;border-top-color:var(--coral);animation:rot 0.9s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+#loading small{font-size:17px;opacity:.75}
+
 @media(prefers-reduced-motion:reduce){.fl,#toast div{animation-duration:.01s}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="loading">Nhà Hàng Vui Vãi đang dọn bàn…</div>
+<div id="loading"><div class="lg">Nhà Hàng Vui Vãi</div><div class="sp2"></div><small>Đang dọn bàn…</small></div>
 <canvas id="c"></canvas>
 <div id="ov"></div>
 <header id="hud">
@@ -84,29 +123,29 @@ button.on{background:var(--coral);color:#fff}
   <div class="pill"><span id="star">★</span><span id="rate">3.0</span></div>
 </header>
 <div id="tools"><button id="snd" class="ib" aria-label="Âm thanh" title="Âm thanh"></button><button id="speed" class="ib" aria-label="Tốc độ" title="Tốc độ">1x</button><button id="dn" class="ib" aria-label="Ngày đêm" title="Ngày đêm"></button></div>
-<div id="banner" hidden>Đang sắp xếp quán, khách tạm dừng</div>
+<div id="banner" hidden>Đang sắp xếp, khách tạm dừng</div>
 <div id="toast"></div>
 <nav id="bar">
-  <button data-open="build">Xây dựng</button>
-  <button data-open="menu">Thực đơn</button>
-  <button data-open="market">Chợ</button>
-  <button data-open="staff">Nhân viên</button>
-  <button data-open="expand">Mở rộng</button>
+  <button class="nb" data-open="build" style="--c:#ff8a3d"><i><svg viewBox="0 0 24 24"><path d="M14 6l4 4M3 21l9-9M12.5 3.5l8 8-3 3-8-8z"/></svg></i>Xây dựng</button>
+  <button class="nb" data-open="menu" style="--c:#e0503a"><i><svg viewBox="0 0 24 24"><path d="M3 12h18a9 9 0 01-18 0zM7 9l3-6M12 9l4-6"/></svg></i>Thực đơn</button>
+  <button class="nb" data-open="market" style="--c:#2e9e6a"><i><svg viewBox="0 0 24 24"><path d="M4 9h16l-2 11H6zM8 9l4-6 4 6M9 13v4M12 13v4M15 13v4"/></svg></i>Chợ</button>
+  <button class="nb" data-open="staff" style="--c:#3b7dd8"><i><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14.5c3 0 6 1.5 6 5"/></svg></i>Nhân viên</button>
+  <button class="nb" data-open="expand" style="--c:#9b59b6"><i><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 9h6v6H9z"/></svg></i>Mở rộng</button>
 </nav>
 <div id="build" hidden>
   <div class="row">
-    <button id="t_place" class="on">Đặt đồ</button>
-    <button id="t_move">Dời</button>
-    <button id="t_rot">Xoay</button>
-    <button id="t_sell">Bán</button>
+    <button id="t_place" class="tb on"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Đặt đồ</button>
+    <button id="t_move" class="tb"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>Dời</button>
+    <button id="t_rot" class="tb"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v4h-4"/></svg>Xoay</button>
+    <button id="t_sell" class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9.5 9.5c0-1 1-1.6 2.5-1.6s2.5.7 2.5 1.8-1.2 1.5-2.5 1.8-2.6.8-2.6 2 1 1.8 2.6 1.8 2.6-.6 2.6-1.6"/></svg>Bán</button>
     <span class="note" id="bnote"></span>
-    <button id="bDone" style="background:var(--teal);color:#fff">Xong</button>
+    <button id="bDone" aria-label="Xong"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Xong</span></button>
   </div>
   <div id="tabs"></div>
   <div id="cat"></div>
 </div>
-<div id="sheet" hidden><div class="card"><div class="top"><h2 id="sTitle"></h2><button id="sClose">Đóng</button></div><div id="sBody"></div></div></div>
-<script>setTimeout(()=>{if(!window.__ok)document.getElementById('loading').textContent='Không tải được thư viện 3D. Kiểm tra mạng rồi tải lại trang.'},15000)</script>
+<div id="sheet" hidden><div class="card"><div class="top"><span class="hi" id="sIcon"></span><h2 id="sTitle"></h2><button id="sClose" aria-label="Đóng">✕</button></div><div id="sBody"></div></div></div>
+<script>setTimeout(()=>{if(!window.__ok)document.getElementById('loading').querySelector('small').textContent='Không tải được thư viện 3D. Kiểm tra mạng rồi tải lại trang.'},15000)</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -255,7 +294,26 @@ function buildRoom(){
  // hàng rào gỗ trắng phía trước, chừa cổng
  const pk=M(0xffffff);
  for(let x=0;x<W;x++){if(x===ex)continue;deco.add(mesh(G.box(1,.06,.05),pk,x,.25,H-.42),mesh(G.box(1,.06,.05),pk,x,.45,H-.42));for(const dx of[-.3,0,.3])deco.add(mesh(G.box(.09,.6,.04),pk,x+dx,.3,H-.42))}
- deco.add(mesh(G.box(.14,.9,.14),pk,ex-.5,.45,H-.42),mesh(G.box(.14,.9,.14),pk,ex+.5,.45,H-.42),mesh(G.sph(.1,10),M(0xffd34d,{emissive:0xffb000,emissiveIntensity:.5}),ex-.5,.98,H-.42),mesh(G.sph(.1,10),M(0xffd34d,{emissive:0xffb000,emissiveIntensity:.5}),ex+.5,.98,H-.42));
+ // cổng vào: cột đỏ, vòm, bảng "Mời vào", hai đèn lồng
+ const red=M(0xc0392b),gold=M(0xf1c40f);
+ for(const sx of[-1,1])deco.add(mesh(G.box(.16,2,.16),red,ex+sx*.52,1,H-.42),mesh(G.box(.24,.08,.24),gold,ex+sx*.52,2.02,H-.42),mesh(G.box(.24,.1,.24),M(0x8a2a1f),ex+sx*.52,.05,H-.42));
+ const arch=mesh(new THREE.TorusGeometry(.52,.07,8,20,Math.PI),red,ex,2,H-.42);deco.add(arch);
+ deco.add(mesh(G.box(1.24,.09,.12),red,ex,1.62,H-.42));
+ const ms=new THREE.Mesh(new THREE.PlaneGeometry(.86,.26),new THREE.MeshBasicMaterial({map:signBoard('Mời vào','#c0392b')}));ms.position.set(ex,1.84,H-.35);deco.add(ms);
+ const lan=M(0xe8402f,{emissive:0xff5a2a,emissiveIntensity:.25});lan.userData.glow=3.6;
+ for(const sx of[-1,1]){const lx=ex+sx*.34;const l=mesh(G.sph(.13,12),lan,lx,1.33,H-.42);l.scale.set(1,1.2,1);deco.add(l,mesh(G.cyl(.07,.07,.05,10),gold,lx,1.5,H-.42),mesh(G.cyl(.07,.07,.05,10),gold,lx,1.16,H-.42),mesh(G.box(.01,.1,.01),gold,lx,1.56,H-.42,false),mesh(G.box(.02,.14,.02),M(0xffd34d),lx,1.06,H-.42,false))}
+ // dây đèn nhiều màu dọc hàng rào và mép tường
+ const BC=[0xffd34d,0xff6b6b,0x7bd3ff,0x9cff8a,0xffa64d],bulb=c=>{const m=M(c,{emissive:c,emissiveIntensity:.15});m.userData.glow=4.5;return m};
+ const lights=new THREE.Group();let bi=0;
+ const string=(ax,az,bx,bz,y,n,sag)=>{for(let i=0;i<=n;i++){const t=i/n;lights.add(mesh(G.sph(.045,8),bulb(BC[bi++%5]),ax+(bx-ax)*t,y-Math.sin(t*Math.PI)*sag,az+(bz-az)*t,false))}};
+ for(let x=0;x<W;x++){if(Math.abs(x-ex)<1)continue;string(x-.5,H-.4,x+.5,H-.4,.74,3,.06)}
+ for(let x=-.4;x<W-.6;x+=1.6)string(x,-.36,x+1.6,-.36,2.42,4,.12);
+ for(let z=-.4;z<H-.6;z+=1.6)if(!leftWin.some(w=>Math.abs(w-z-.8)<1))string(-.36,z,-.36,z+1.6,2.42,4,.12);
+ room.add(lights);
+ // bảng thực đơn đứng trước cổng
+ const ab=new THREE.Group();ab.position.set(ex+.95,0,H+.08);ab.rotation.y=-.35;const bt=texMat(paintTex('chalk'));
+ for(const sz of[-1,1]){const b=mesh(G.box(.5,.62,.03),M(0x8a5a33),0,.32,sz*.09);b.rotation.x=sz*.22;const f=new THREE.Mesh(new THREE.PlaneGeometry(.42,.52),bt);f.position.set(0,.33,sz*.11);f.rotation.x=sz*.22;if(sz<0)f.rotation.y=Math.PI;ab.add(b,f)}
+ deco.add(ab);
  room.add(mesh(G.box(.8,.02,.45),M(0xc0392b),ex,.005,H-.75,false));
  // cỏ, lối đá, vỉa hè, đường
  room.add(mesh(G.box(W+60,.1,60),M(0x8fd14f),(W-1)/2,-.13,(H-1)/2,false));
@@ -327,7 +385,8 @@ function dayNight(dt){
  for(const[k,m]of MC){if(!m.emissive)continue;const e=m.emissive.getHex();
   if(m.userData.e0==null){m.userData.e0=e;m.userData.i0=m.emissiveIntensity}
   const e0=m.userData.e0,i0=m.userData.i0;
-  if(e0===0xffd060||e0===0xffe060){m.emissiveIntensity=i0+nightK*5}
+  if(m.userData.glow){m.emissiveIntensity=i0+nightK*m.userData.glow}
+  else if(e0===0xffd060||e0===0xffe060){m.emissiveIntensity=i0+nightK*5}
   else if(e0===0x9fdcf0){m.emissive.copy(cB.set(e0).lerp(C(0xffc060),nightK));m.emissiveIntensity=i0+nightK*2.6}}
  if(bloom)bloom.strength=.15+nightK*.55;
  if(poolMat)poolMat.opacity=nightK*.7;
@@ -1001,12 +1060,37 @@ function wallOk(side,s,ign){if(s<0||s>=(side==='b'?W:H))return false;if(side==='
 function wallPos(m,side,s,lift=0){lift-=.1;if(side==='b'){m.position.set(s,lift,-.48);m.rotation.y=0}else{m.position.set(-.48,lift,s);m.rotation.y=Math.PI/2}}
 // ảnh xem trước của từng món đồ
 let tR=null;const thumbs=new Map();
-function thumb(t){if(thumbs.has(t))return thumbs.get(t);
- try{if(!tR){tR=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});tR.setPixelRatio(1);tR.setSize(120,120)}
+function snap(key,make,o={}){if(thumbs.has(key))return thumbs.get(key);
+ try{if(!tR){tR=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});tR.setPixelRatio(1);tR.setSize(160,160)}
   const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0xc9b08a,2.1));const dl=new THREE.DirectionalLight(0xffffff,1.7);dl.position.set(3,6,4);sc.add(dl);
-  const m=itemMesh(t);sc.add(m);const box=new THREE.Box3().setFromObject(m),c=box.getCenter(new THREE.Vector3()),r=box.getSize(new THREE.Vector3()).length()*.5;
-  const cm=new THREE.OrthographicCamera(-r,r,r,-r,.1,60);cm.position.copy(c).add(layer(t)==='wall'?new THREE.Vector3(1.4,.6,4):new THREE.Vector3(3,3.3,3));cm.lookAt(c);
-  tR.render(sc,cm);const u=tR.domElement.toDataURL();thumbs.set(t,u);return u}catch(e){return''}}
+  const m=make();sc.add(m);m.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(m),c=o.c?new THREE.Vector3(...o.c):box.getCenter(new THREE.Vector3()),r=o.r||box.getSize(new THREE.Vector3()).length()*.5;
+  const cm=new THREE.OrthographicCamera(-r,r,r,-r,.1,60);cm.position.copy(c).add(new THREE.Vector3(...(o.dir||[3,3.3,3])));cm.lookAt(c);
+  tR.render(sc,cm);const u=tR.domElement.toDataURL();thumbs.set(key,u);if(m.userData&&HOT.has(m))HOT.delete(m);return u}catch(e){return''}}
+function thumb(t){return snap(t,()=>itemMesh(t),{dir:layer(t)==='wall'?[1.4,.6,4]:[3,3.3,3]})}
+const dishPic=id=>snap('d:'+id,()=>dishMesh(id),{dir:[2,2.6,3]});
+const ingPic=k=>snap('i:'+k,()=>ingMesh(k),{dir:[2,2.4,3]});
+const seedPic=k=>snap('s:'+k,()=>{const g=new THREE.Group();g.add(mesh(G.cyl(.32,.36,.14,16),M(0x7a4a2a),0,-.07,0),plantMesh(k,3));return ink(g,.012)},{dir:[2,2.2,3]});
+const staffPic=k=>snap('p:'+k,()=>{const p=person(k);setFace(p.F,'happy');p.arms[1].rotation.z=2.4;return p.g},{c:[0,.72,0],r:.62,dir:[1.1,.5,3]});
+function ingMesh(k){const g=new THREE.Group(),A=(...m)=>m.forEach(x=>g.add(x));
+ const sack=(c,lab)=>{const b=mesh(G.sph(.3,16),M(c),0,.26,0);b.scale.set(1,1.15,.9);A(b,mesh(G.cyl(.12,.16,.12,12),M(c),0,.6,0),mesh(G.cyl(.13,.13,.04,12),M(0x8a5a33),0,.54,0));if(lab)A(mesh(G.box(.26,.16,.02),M(lab),0,.26,.27,false))};
+ const slab=(c,f)=>{A(mesh(G.box(.55,.16,.38),M(c),0,.1,0));if(f)A(mesh(G.box(.56,.05,.39),M(f),0,.2,0))};
+ switch(k){
+  case'gao':sack(0xf3ead6);for(let i=0;i<5;i++)A(mesh(G.sph(.03,6),M(0xffffff),rnd(-.06,.06),.67,rnd(-.06,.06),false));break;
+  case'botgao':sack(0xfaf6ee,0x5dade2);break;
+  case'caphe':sack(0x9a6b3d,0xffe0b0);for(let i=0;i<4;i++){const b=mesh(G.sph(.06,8),M(0x4a2c1a),-.25+i*.15,.05,.3);b.scale.set(1,.7,1.3);A(b)}break;
+  case'suon':slab(0xa0522d);for(const z of[-.1,.1]){const b=mesh(G.cyl(.035,.035,.8,8),M(0xfff6e6),0,.13,z);b.rotation.z=Math.PI/2;A(b)}break;
+  case'heo':slab(0xf4a6a0,0xfff2e6);break;
+  case'bo':slab(0xc0392b);for(let i=0;i<3;i++)A(mesh(G.box(.4,.01,.03),M(0xf8d6d0),0,.185,-.1+i*.1,false).rotateY(.4));break;
+  case'trung':A(mesh(new THREE.TorusGeometry(.28,.08,8,20),M(0xb5803f),0,.08,0).rotateX(Math.PI/2));for(const[x,z]of[[-.1,0],[.1,.05],[0,-.12]]){const e=mesh(G.sph(.12,12),M(0xfff1d6),x,.17,z);e.scale.y=1.3;A(e)}break;
+  case'banhpho':for(let i=0;i<4;i++)A(mesh(G.box(.5,.04,.36),M(0xfffcf2),i*.02,.04+i*.045,-i*.02));break;
+  case'bun':for(let i=0;i<4;i++)A(mesh(new THREE.TorusGeometry(.18-i*.03,.035,6,18),M(0xffffff),0,.05+i*.05,0).rotateX(Math.PI/2));break;
+  case'hanh':for(let i=0;i<3;i++){const x=-.12+i*.12;A(mesh(G.cyl(.04,.04,.5,8),M(0x5cb84a),x,.45,0),mesh(G.sph(.07,8),M(0xfffaf0),x,.14,0))}break;
+  case'rau':for(const[x,y,z,r]of[[0,.2,0,.22],[-.15,.17,.08,.16],[.15,.16,.06,.17],[0,.32,-.05,.15]])A(mesh(G.sph(r,10),M(y>.25?0x8fd96b:0x5cb84a),x,y,z));break;
+  case'banhtrang':for(let i=0;i<5;i++)A(mesh(G.cyl(.32,.32,.02,24),M(0xf6eedf),i*.01,.02+i*.025,0));break;
+  case'tom':{const t=mesh(new THREE.TorusGeometry(.2,.08,8,16,Math.PI*1.4),M(0xff7f50),0,.25,0);t.rotation.set(Math.PI/2,0,0);A(t,mesh(new THREE.ConeGeometry(.1,.16,6),M(0xff6a3d),.2,.25,-.05).rotateZ(-1.2));break}
+  case'sua':A(mesh(G.box(.3,.48,.3),M(0xffffff),0,.24,0),mesh(G.box(.31,.14,.31),M(0x5dade2),0,.24,0),mesh(G.cyl(.21,.21,.3,3),M(0xffffff),0,.56,0).rotateZ(Math.PI/2));break;
+  default:A(mesh(G.cyl(.3,.2,.14,16),M(0xffffff),0,.07,0));for(let i=0;i<9;i++)A(mesh(G.sph(.05,6),M(0x9ccc3a),rnd(-.17,.17),.16,rnd(-.17,.17),false))}
+ return ink(g,.014)}
 function themeList(){return[...Object.entries(WALLS).map(([k,v])=>['w',k,v,wallTex(k)]),...Object.entries(FLOORS).map(([k,v])=>['f',k,v,floorTex(k)])]}
 function renderCat(){
  $('tabs').innerHTML=CATS.map(([k,n])=>`<button data-c="${k}" class="${k===cat?'on':''}">${n}</button>`).join('');
@@ -1067,20 +1151,24 @@ renderer.domElement.addEventListener('pointerup',e=>{if(!down)return;const m=Mat
 
 /* ---------- Bảng (thực đơn, chợ, nhân viên, mở rộng) ---------- */
 let sheetOpen=null;
+const SHI={"build": ["#ff8a3d", "<path d=\"M14 6l4 4M3 21l9-9M12.5 3.5l8 8-3 3-8-8z\"/>"], "menu": ["#e0503a", "<path d=\"M3 12h18a9 9 0 01-18 0zM7 9l3-6M12 9l4-6\"/>"], "market": ["#2e9e6a", "<path d=\"M4 9h16l-2 11H6zM8 9l4-6 4 6M9 13v4M12 13v4M15 13v4\"/>"], "staff": ["#3b7dd8", "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M3 20c0-4 3-6 6-6s6 2 6 6M15 14.5c3 0 6 1.5 6 5\"/>"], "expand": ["#9b59b6", "<path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 9h6v6H9z\"/>"], "seed": ["#5aa832", "<path d=\"M12 21v-8M12 13c0-4-3-7-8-7 0 4 3 7 8 7zM12 11c0-4 3-6 7-6 0 3-3 6-7 6z\"/>"]};
+const coinI='<i class="coin"></i>',starsH=(l)=>'<span class="st">'+'★'.repeat(l)+'<b>'+'★'.repeat(5-l)+'</b></span>';
+function needH(list,n){return'<div class="nd">'+list.map(k=>{const h=S.ing[k]||0;return`<span class="${h<n?'no':''}" title="${ING[k][0]}"><img src="${ingPic(k)}" alt="${ING[k][0]}">${h}/${n}</span>`}).join('')+'</div>'}
 function chips(list,n){return list.map(k=>{const h=S.ing[k]||0;return`<span class="chip ${h<n?'no':''}">${ING[k][0]} ${h}/${n}</span>`}).join('')}
 const enough=(list,n)=>list.every(k=>(S.ing[k]||0)>=n);
 const views={
- menu:['Thực đơn',()=>`<p>Bán tối đa 4 món cùng lúc. Mở món mới và nâng cấp bằng nguyên liệu mua ở Chợ. Món cấp cao bán đắt hơn và nấu nhanh hơn.</p><div class="list">${DISHES.map(d=>{const l=dlv(d.id);
-  if(!l){const lock=S.lv<d.lv;return`<div class="it locked"><div><h3>${d.n}</h3><p>${lock?'Mở ở cấp quán '+d.lv:'Giá '+d.p+' xu · cần mỗi thứ 1'}</p></div><div class="acts"><button data-a="unlock:${d.id}" ${lock||!enough(d.need,1)?'disabled':''}>Mở món</button></div>${lock?'':`<div class="chips">${chips(d.need,1)}</div>`}</div>`}
-  const on=S.menu.includes(d.id),max=l>=5;return`<div class="it"><div><h3>${d.n}</h3><p>Cấp ${l} · ${price(d.id)} xu · nấu ${ctime(d.id).toFixed(1)} giây</p></div><div class="acts"><button data-a="menu:${d.id}" class="${on?'on':''}">${on?'Đang bán':'Bán món này'}</button><button data-a="up:${d.id}" ${max||!enough(upList(d),l+1)?'disabled':''}>${max?'Cấp tối đa':'Nâng cấp'}</button></div>${max?'':`<div class="chips">${chips(upList(d),l+1)}</div>`}</div>`}).join('')}</div>`],
- market:['Chợ',()=>`<p>Bạn đang có ${S.coins.toLocaleString('vi-VN')} xu. Khách vui đôi khi tặng thêm nguyên liệu.</p><div class="grid2">${Object.entries(ING).map(([k,[n,p]])=>`<div class="ing"><b>${n}</b><small>Có ${S.ing[k]||0} · ${p} xu</small><div><button data-a="buy:${k}:1" ${S.coins<p?'disabled':''}>Mua 1</button><button data-a="buy:${k}:5" ${S.coins<p*5?'disabled':''}>Mua 5</button></div></div>`).join('')}</div>`],
- staff:['Nhân viên',()=>{const max=2+S.lv,n=S.staff.length;return`<p>Đang có ${n}/${max} người. Lên cấp quán để thuê thêm.</p><div class="list">${Object.entries(STAFF).map(([k,[nm,p,ds]])=>{const c=S.staff.filter(s=>s===k).length;return`<div class="it"><div><h3>${nm} · ${c}</h3><p>${ds} · thuê ${p} xu</p></div><div class="acts"><button data-a="hire:${k}" ${n>=max||S.coins<p?'disabled':''}>Thuê</button><button data-a="fire:${k}" ${c?'':'disabled'}>Cho nghỉ</button></div></div>`}).join('')}</div>`}],
- seed:['Gieo hạt',()=>`<p>Chọn hạt để gieo. Cây lớn theo thời gian thật, kể cả khi bạn tắt game. Mỗi ô thu được 3 phần nguyên liệu.</p><div class="list">${Object.entries(SEEDS).map(([k,[n,p,t]])=>`<div class="it"><div><h3>${n}</h3><p>Hạt ${p} xu · lớn trong ${t>=120?(t/60)+' phút':t+' giây'} · có ${S.ing[k]||0}</p></div><div class="acts"><button data-a="plant:${k}" ${S.coins<p?'disabled':''}>Gieo</button></div></div>`).join('')}</div>`],
- expand:['Mở rộng',()=>{const nx=SIZES[S.size+1],cur=SIZES[S.size].s;return`<div class="list"><div class="it"><div><h3>Quán ${cur} × ${cur} ô</h3><p>${nx?`Mở rộng lên ${nx.s} × ${nx.s}: cần cấp ${nx.lv}, ${nx.p.toLocaleString('vi-VN')} xu`:'Đã rộng nhất'}</p></div><div class="acts">${nx?`<button data-a="grow" ${S.lv<nx.lv||S.coins<nx.p?'disabled':''}>Mở rộng</button>`:''}</div></div>
-  <div class="it"><div><h3>Thống kê</h3><p>Đã phục vụ ${S.served} khách · điểm đẹp ${style()} · khách chờ tối đa ${Math.round(patience())} giây</p></div></div>
-  <div class="it"><div><h3>Chơi lại từ đầu</h3><p>Xoá quán hiện tại. Bấm 2 lần để chắc chắn.</p></div><div class="acts"><button data-a="reset" id="rst">Chơi lại</button></div></div></div>`}]
+ menu:['Thực đơn',()=>`<p class="lead">Bán tối đa 4 món cùng lúc (đang bán ${S.menu.length}/4). Mở món và nâng cấp bằng nguyên liệu mua ở Chợ.</p><div class="cards">${DISHES.map(d=>{const l=dlv(d.id);
+  if(!l){const lock=S.lv<d.lv;return`<div class="cd lk"><img class="pic" src="${dishPic(d.id)}" alt=""><div class="nm">${d.n}</div>${lock?`<p>Mở ở cấp quán ${d.lv}</p>`:`<div class="mt"><span>${coinI}${d.p}</span></div>${needH(d.need,1)}<div class="ac"><button class="pri" data-a="unlock:${d.id}" ${enough(d.need,1)?'':'disabled'}>Mở món</button></div>`}</div>`}
+  const on=S.menu.includes(d.id),max=l>=5;return`<div class="cd ${on?'sel':''}">${on?'<span class="bd hot">Đang bán</span>':''}<img class="pic" src="${dishPic(d.id)}" alt=""><div class="nm">${d.n}</div>${starsH(l)}<div class="mt"><span>${coinI}${price(d.id)}</span><span>${ctime(d.id).toFixed(1)} giây</span></div>${max?'':needH(upList(d),l+1)}<div class="ac"><button data-a="menu:${d.id}" class="${on?'on':''}">${on?'Thôi bán':'Bán'}</button><button class="pri" data-a="up:${d.id}" ${max||!enough(upList(d),l+1)?'disabled':''}>${max?'Tối đa':'Nâng cấp'}</button></div></div>`}).join('')}</div>`],
+ market:['Chợ',()=>`<p class="lead">Bạn có ${S.coins.toLocaleString('vi-VN')} xu. Khách vui đôi khi tặng thêm nguyên liệu.</p><div class="cards">${Object.entries(ING).map(([k,[n,p]])=>`<div class="cd">${S.ing[k]?`<span class="bd">có ${S.ing[k]}</span>`:''}<img class="pic" src="${ingPic(k)}" alt=""><div class="nm">${n}</div><div class="mt"><span>${coinI}${p} / phần</span></div><div class="ac"><button data-a="buy:${k}:1" ${S.coins<p?'disabled':''}>+1</button><button class="pri" data-a="buy:${k}:5" ${S.coins<p*5?'disabled':''}>+5</button></div></div>`).join('')}</div>`],
+ staff:['Nhân viên',()=>{const max=2+S.lv,n=S.staff.length;return`<p class="lead">Đang có ${n}/${max} người. Lên cấp quán để thuê thêm.</p><div class="cards">${Object.entries(STAFF).map(([k,[nm,p,ds]])=>{const c=S.staff.filter(s=>s===k).length;return`<div class="cd">${c?`<span class="bd">${c} người</span>`:''}<img class="pic" src="${staffPic(k)}" alt=""><div class="nm">${nm}</div><p>${ds}</p><div class="mt"><span>${coinI}${p}</span></div><div class="ac"><button data-a="fire:${k}" ${c?'':'disabled'}>Cho nghỉ</button><button class="pri" data-a="hire:${k}" ${n>=max||S.coins<p?'disabled':''}>Thuê</button></div></div>`}).join('')}</div>`}],
+ seed:['Gieo hạt',()=>`<p class="lead">Cây lớn theo thời gian thật, kể cả khi bạn tắt game. Mỗi ô thu được 3 phần nguyên liệu.</p><div class="cards">${Object.entries(SEEDS).map(([k,[n,p,t]])=>`<div class="cd">${S.ing[k]?`<span class="bd">có ${S.ing[k]}</span>`:''}<img class="pic" src="${seedPic(k)}" alt=""><div class="nm">${n}</div><div class="mt"><span>${coinI}${p}</span><span>${t>=120?(t/60)+' phút':t+' giây'}</span></div><div class="ac"><button class="pri" data-a="plant:${k}" ${S.coins<p?'disabled':''}>Gieo</button></div></div>`).join('')}</div>`],
+ expand:['Mở rộng',()=>{const nx=SIZES[S.size+1],cur=SIZES[S.size].s,g=(n,x,col)=>{let r='';const c=60/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++)r+=`<rect x="${x+i*c}" y="${15+j*c}" width="${c-1}" height="${c-1}" rx="1" fill="${(i+j)%2?col:'#fff'}"/>`;return r};
+  return`<div class="grow"><svg viewBox="0 0 150 90">${g(cur,0,'#f2c89a')}<path d="M66 45h14m-5-5 5 5-5 5" stroke="#3b2416" stroke-width="3" fill="none" stroke-linecap="round"/>${nx?g(nx.s,88,'#9fd7c6'):''}</svg><div><b style="font-size:20px">Quán ${cur} × ${cur} ô</b><p style="margin:2px 0 8px;font-size:14px;opacity:.8">${nx?`Lên ${nx.s} × ${nx.s}: cần cấp ${nx.lv}, ${nx.p.toLocaleString('vi-VN')} xu`:'Quán đã rộng nhất'}</p>${nx?`<button class="pri" style="background:var(--teal);color:#fff;box-shadow:0 3px 0 var(--teal2)" data-a="grow" ${S.lv<nx.lv||S.coins<nx.p?'disabled':''}>Mở rộng</button>`:''}</div></div>
+  <div class="tiles"><div class="tile"><b>${S.served}</b><small>khách đã phục vụ</small></div><div class="tile"><b>${style()}</b><small>điểm đẹp</small></div><div class="tile"><b>${Math.round(patience())} giây</b><small>khách chờ tối đa</small></div><div class="tile"><b>${S.rating.toFixed(1)} ★</b><small>đánh giá</small></div></div>
+  <div class="danger"><span>Xoá quán và chơi lại từ đầu. Bấm 2 lần để chắc chắn.</span><button data-a="reset" id="rst">Chơi lại</button></div>`}]
 };
-function openSheet(k){if(k==='build'){enterBuild(true);return}sheetOpen=k;$('sheet').hidden=false;$('sTitle').textContent=views[k][0];$('sBody').innerHTML=views[k][1]()}
+function openSheet(k){if(k==='build'){enterBuild(true);return}sheetOpen=k;$('sheet').hidden=false;$('sTitle').textContent=views[k][0];const ic=SHI[k];$('sheet').style.setProperty('--hc',ic[0]);$('sIcon').innerHTML='<svg viewBox="0 0 24 24">'+ic[1]+'</svg>';$('sBody').innerHTML=views[k][1]()}
 function closeSheet(){sheetOpen=null;$('sheet').hidden=true}
 $('bar').onclick=e=>{const b=e.target.closest('button');if(b)openSheet(b.dataset.open)};
 $('sClose').onclick=closeSheet;$('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet()};
