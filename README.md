@@ -15,6 +15,8 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Ngày và đêm: trời chuyển hoàng hôn rồi tối, đèn đường, cửa sổ và trong quán sáng lên (nút mặt trời/mặt trăng để chọn tự đổi, luôn ngày, luôn đêm). Hậu kỳ: khử răng cưa, đèn phát sáng, chỉnh màu; máy yếu tự giảm chất lượng.
 - Mua nguyên liệu ở Chợ để mở và nâng cấp 8 món Việt, lên cấp, mở rộng quán từ 8 lên 12 ô.
 - Có nhạc nền và tiếng hiệu ứng tự tổng hợp bằng Web Audio (nút bật tắt ở góc trên).
+- Giao diện: thanh nút có biểu tượng, các bảng Thực đơn, Chợ, Nhân viên, Gieo hạt dạng thẻ có ảnh 3D; bảng Mở rộng có hình minh hoạ và ô thống kê.
+- Cổng vào có vòm đỏ, bảng "Mời vào", đèn lồng; dây đèn nhiều màu dọc hàng rào và mép tường; bảng thực đơn đứng.
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
 
 Toàn bộ game nằm trong một file: `public/index.html` (Three.js tải từ CDN jsDelivr).
