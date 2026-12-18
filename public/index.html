@@ -83,7 +83,7 @@ button.on{background:var(--coral);color:#fff}
   <div class="pill">Cấp <span id="lv">1</span><span id="xpb"><i></i></span></div>
   <div class="pill"><span id="star">★</span><span id="rate">3.0</span></div>
 </header>
-<div id="tools"><button id="snd" class="ib" aria-label="Âm thanh" title="Âm thanh"></button><button id="speed" class="ib" aria-label="Tốc độ" title="Tốc độ">1x</button></div>
+<div id="tools"><button id="snd" class="ib" aria-label="Âm thanh" title="Âm thanh"></button><button id="speed" class="ib" aria-label="Tốc độ" title="Tốc độ">1x</button><button id="dn" class="ib" aria-label="Ngày đêm" title="Ngày đêm"></button></div>
 <div id="banner" hidden>Đang sắp xếp quán, khách tạm dừng</div>
 <div id="toast"></div>
 <nav id="bar">
@@ -111,6 +111,11 @@ button.on{background:var(--coral);color:#fff}
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 {
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -202,7 +207,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,200);
 const controls=new OrbitControls(cam,renderer.domElement);
 Object.assign(controls,{enableDamping:true,minPolarAngle:.5,maxPolarAngle:1.15,minZoom:.6,maxZoom:2.6,screenSpacePanning:true});
-scene.add(new THREE.HemisphereLight(0xfff8ec,0xc9a982,1.9));
+const hemi=new THREE.HemisphereLight(0xfff8ec,0xc9a982,1.9);scene.add(hemi);scene.fog=new THREE.Fog(0x9fd86a,34,80);
 const sun=new THREE.DirectionalLight(0xffffff,1.9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;scene.add(sun,sun.target);
 const MC=new Map();
 const grad=(()=>{const d=new Uint8Array([90,90,90,255,175,175,175,255,255,255,255,255]);const t=new THREE.DataTexture(d,3,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();
@@ -267,16 +272,70 @@ function buildRoom(){
  [[-1.6,H+1.7],[W+1.2,H+1.7]].forEach(([x,z])=>{deco.add(mesh(G.cyl(.06,.08,2.4,8),M(0x2f3640),x,1.2,z),mesh(G.box(.3,.3,.3),M(0xfff1b0,{emissive:0xffd060,emissiveIntensity:.8}),x,2.45,z))});
  room.add(ink(deco,.018));
  const cx=(W-1)/2,cz=(H-1)/2;
- sun.position.set(cx+6,14,cz+8);sun.target.position.set(cx,0,cz);
+ sun.position.set(cx+6,14,cz+8);inLight.position.set(cx,2.1,cz);sun.target.position.set(cx,0,cz);
  Object.assign(sun.shadow.camera,{left:-W,right:W,top:W,bottom:-W,near:1,far:40});sun.shadow.camera.updateProjectionMatrix();
  buildGarden();buildScenery();controls.target.set(cx+.4,0,cz+1.3);cam.position.set(cx+.4+14,15,cz+1.3+14);cam.zoom=1;cam.updateProjectionMatrix();
  resize();
 }
 function resize(){
- const w=innerWidth,h=innerHeight,asp=w/h;renderer.setSize(w,h,false);
+ const w=innerWidth,h=innerHeight,asp=w/h;renderer.setSize(w,h,false);if(composer&&quality>0){composer.setSize(w,h);bloom&&bloom.resolution.set(w/2,h/2)}
  const f=Math.max(W*.64,W*.68/asp);
  Object.assign(cam,{left:-f*asp,right:f*asp,top:f,bottom:-f});cam.updateProjectionMatrix();
 }
+/* ---------- Hậu kỳ: MSAA, bloom cho đèn, tone mapping, chỉnh màu + viền tối nhẹ ---------- */
+const LOWDEV=matchMedia('(pointer:coarse)').matches||innerWidth<700;
+let quality=LOWDEV?1:2,composer=null,bloom=null,gradeP=null;
+function makeComposer(){if(composer)composer.dispose();
+ const pr=quality>=2?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.5);renderer.setPixelRatio(pr);
+ const rt=new THREE.WebGLRenderTarget(innerWidth*pr,innerHeight*pr,{type:THREE.HalfFloatType,samples:quality>=2?4:2});
+ composer=new EffectComposer(renderer,rt);composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight);
+ composer.addPass(new RenderPass(scene,cam));
+ bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.2,.5,2.6);composer.addPass(bloom);
+ composer.addPass(new OutputPass());
+ gradeP=new ShaderPass({uniforms:{tDiffuse:{value:null},night:{value:0},vig:{value:.28}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float night,vig;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));
+   col=mix(vec3(l),col,1.12);col=pow(col,vec3(.97));col*=mix(vec3(1.02,1.,.97),vec3(.86,.92,1.08),night);
+   vec2 d=vUv-.5;col*=1.-vig*smoothstep(.35,.85,length(d*vec2(1.1,1.)));gl_FragColor=vec4(col,c.a);}`});
+ composer.addPass(gradeP);
+}
+
+makeComposer();
+// tự giảm chất lượng nếu máy chạy chậm
+let fpsAcc=0,fpsN=0,fpsDone=/[?&]hq/.test(location.search);
+let fpsWarm=3;function fpsGuard(dt){if(fpsDone)return;if(fpsWarm>0){fpsWarm-=dt;return}fpsAcc+=dt;fpsN++;if(fpsAcc>4){const ms=fpsAcc/fpsN*1000;fpsDone=true;if(ms>30&&quality>0){quality--;if(quality===0){renderer.setPixelRatio(1)}else makeComposer();resize()}}}
+function render(){if(quality>0)composer.render();else renderer.render(scene,cam)}
+
+/* ---------- Ngày và đêm ---------- */
+const DK='nhvv-daynight';let dnMode=0;try{const v=localStorage.getItem(DK);if(v!=null)dnMode=+v}catch(e){}
+const CYCLE=360;let dayClock=40,nightK=0,duskK=0;
+const inLight=new THREE.PointLight(0xffd9a0,0,14,1.4);scene.add(inLight);
+const C=(h)=>new THREE.Color(h),cA=new THREE.Color(),cB=new THREE.Color();
+const SKY={day:[C(0xfff8ec),C(0xc9a982),C(0xffffff),C(0x9fd86a)],dusk:[C(0xffc9a0),C(0x9a7a8a),C(0xffa060),C(0xd9a86a)],night:[C(0x7088c8),C(0x2e2a48),C(0x9fb4ff),C(0x22382e)]};
+let poolMat=null;
+function dayNight(dt){
+ dayClock=(dayClock+dt)%CYCLE;const t=dayClock/CYCLE;
+ let n,d;if(dnMode===1){n=0;d=0}else if(dnMode===2){n=1;d=0}else{
+  // 0-.5 ngày, .5-.6 hoàng hôn, .6-.88 đêm, .88-.98 bình minh
+  const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+  n=t<.88?ss(.55,.62,t):1-ss(.88,.96,t);d=Math.max(0,1-Math.abs(t-.56)/.06)+Math.max(0,1-Math.abs(t-.92)/.05)}
+ nightK+=(n-nightK)*Math.min(1,dt*3);duskK+=(Math.min(1,d)-duskK)*Math.min(1,dt*3);
+ const mix=(i)=>cA.copy(SKY.day[i]).lerp(SKY.dusk[i],duskK*(1-nightK)).lerp(SKY.night[i],nightK);
+ hemi.color.copy(mix(0));hemi.groundColor.copy(mix(1));sun.color.copy(mix(2));
+ hemi.intensity=1.9-nightK*.95;sun.intensity=1.9*(1-nightK*.75)*(1-duskK*.2);
+ scene.background.copy(mix(3));scene.fog.color.copy(scene.background);
+ inLight.intensity=nightK*9;
+ for(const[k,m]of MC){if(!m.emissive)continue;const e=m.emissive.getHex();
+  if(m.userData.e0==null){m.userData.e0=e;m.userData.i0=m.emissiveIntensity}
+  const e0=m.userData.e0,i0=m.userData.i0;
+  if(e0===0xffd060||e0===0xffe060){m.emissiveIntensity=i0+nightK*5}
+  else if(e0===0x9fdcf0){m.emissive.copy(cB.set(e0).lerp(C(0xffc060),nightK));m.emissiveIntensity=i0+nightK*2.6}}
+ if(bloom)bloom.strength=.15+nightK*.55;
+ if(poolMat)poolMat.opacity=nightK*.7;
+ if(gradeP)gradeP.uniforms.night.value=nightK;
+ if(waterU){waterU.time.value=clock;waterU.night.value=nightK}if(grassU)grassU.time.value=clock;
+}
+const DNL=['Ngày đêm tự đổi','Luôn ban ngày','Luôn ban đêm'],DICO=['<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path d="M15 3.5a9 9 0 005.5 13" stroke-dasharray="2 2"/>','<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>','<path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"/>'];
+let waterU=null,grassU=null;
 addEventListener('resize',resize);
 
 /* ---------- Mô hình ---------- */
@@ -681,7 +740,7 @@ function frame(now){
   if(u.fish)u.fish.forEach((f,i)=>{const a=clock*(.8+i*.3)+i*2;f.position.x=Math.sin(a)*.3;f.position.z=Math.cos(a*1.3)*.15;f.rotation.y=Math.cos(a)>0?0:Math.PI});
   if(u.pot&&u.pot.visible){u.pot.userData.flames.forEach((f,i)=>f.scale.set(1,.7+Math.abs(Math.sin(clock*14+i*2))*.6,1));u.pot.userData.bits.forEach((b,i)=>b.position.y=1.1+Math.abs(Math.sin(clock*7+i*1.7))*.16);u.pot.position.y=Math.abs(Math.sin(clock*10))*.015}
   if(u.pot&&u.pot.visible)u.pot.children.forEach(c=>{if(c.userData.steam!=null){c.position.y=1.2+((clock*.6+c.userData.steam*.33)%1)*.5;c.material.opacity=.6}})}
- controls.update();camRight.setFromMatrixColumn(cam.matrixWorld,0);updateScenery(dt);steamTick();renderer.render(scene,cam);
+ controls.update();camRight.setFromMatrixColumn(cam.matrixWorld,0);updateScenery(dt);steamTick();dayNight(dt);fpsGuard(dt);render();
  updateGarden();
  for(const a of agents)if(!a.bub.hidden){const[x,y]=screenAt(tmpV.set(a.g.position.x,a.g.position.y+(a.kind==='chef'?1.55:1.2),a.g.position.z));a.bub.style.left=x+'px';a.bub.style.top=y+'px'}
  requestAnimationFrame(frame);
@@ -716,7 +775,8 @@ function shopHouse(x,z,w,d,h,i,tileRoof,home){
 function sceneryTree(g,x,z,s=1,kind){if(kind==='palm'){g.add(mesh(G.cyl(.08*s,.12*s,1.8*s,8),M(0x9a6b3d),x,.9*s,z));for(let k=0;k<6;k++){const l=mesh(G.box(.9*s,.05,.24*s),M(0x3f9e3a),x+Math.cos(k)*.38*s,1.78*s,z+Math.sin(k)*.38*s);l.rotation.set(0,-k,-.35);g.add(l)}return}
  g.add(mesh(G.cyl(.09*s,.13*s,1*s,8),M(0x8a5a33),x,.5*s,z),mesh(G.sph(.58*s,12),M(pick([0x4fae3a,0x3f9e3a,0x5cb84a])),x,1.35*s,z),mesh(G.sph(.42*s,12),M(0x62c447),x-.25*s,1.6*s,z+.22*s))}
 function bench(g,x,z,r=0){const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=r;const wd=M(0xb5743c),ir=M(0x2f3640);b.add(mesh(G.box(1,.06,.32),wd,0,.38,0),mesh(G.box(1,.22,.05),wd,0,.6,-.15),mesh(G.box(.06,.38,.3),ir,-.42,.19,0),mesh(G.box(.06,.38,.3),ir,.42,.19,0));g.add(b)}
-function lamp(g,x,z){g.add(mesh(G.cyl(.06,.08,2.4,8),M(0x2f3640),x,1.2,z),mesh(G.box(.3,.3,.3),M(0xfff1b0,{emissive:0xffd060,emissiveIntensity:.8}),x,2.45,z),mesh(G.cyl(.22,.1,.1,8),M(0x2f3640),x,2.64,z))}
+let lampSpots=[];
+function lamp(g,x,z){lampSpots.push([x,z]);g.add(mesh(G.cyl(.06,.08,2.4,8),M(0x2f3640),x,1.2,z),mesh(G.box(.3,.3,.3),M(0xfff1b0,{emissive:0xffd060,emissiveIntensity:.8}),x,2.45,z),mesh(G.cyl(.22,.1,.1,8),M(0x2f3640),x,2.64,z))}
 function mergeStatic(src){const by=new Map();src.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(src.matrixWorld).invert();
  src.traverse(m=>{if(!m.isMesh)return;const gm=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();for(const k of Object.keys(gm.attributes))if(!['position','normal','uv'].includes(k))gm.deleteAttribute(k);gm.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld));
   if(m.matrixWorld.determinant()<0){const p=gm.attributes.position;for(let i=0;i<p.count;i+=3){for(const a of[p,gm.attributes.normal,gm.attributes.uv])if(a){const t=[];for(let c=0;c<a.itemSize;c++){t.push(a.getComponent(i+1,c));a.setComponent(i+1,c,a.getComponent(i+2,c))}t.forEach((v,c)=>a.setComponent(i+2,c,v))}}}
@@ -757,7 +817,7 @@ function spawnMovers(){
   fl.position.set(cx-24-f*20,5.5+f,H*.3+f*4);scen.add(fl);movers.push({k:'bird',o:{g:fl,ws},v:1.6+f*.3,L:cx-26,R:cx+26,ph:f*3})}
 }
 function buildScenery(){
- if(scen)scene.remove(scen);movers=[];scen=new THREE.Group();scene.add(scen);
+ if(scen)scene.remove(scen);movers=[];lampSpots=[[-1.6,H+1.7],[W+1.2,H+1.7]];scen=new THREE.Group();scene.add(scen);
  const st=new THREE.Group(),cx=(W-1)/2;
  // phía sau quán: nhà dân có sân và tường rào (không có đường nên không mở tiệm); bên trái: nhà phố mặt đường
  let i=0;for(let x=-7.2;x<W+8;x+=2.45){st.add(shopHouse(x,-4.6,2.3,3,2.5+((i*7)%4)*.35,i,i%2===0,true));i++}
@@ -771,7 +831,6 @@ function buildScenery(){
  for(let x=cx-16;x<=cx+16;x+=6.5)if(Math.abs(x-ex)>5&&Math.abs(x-W-1.2)>1)lamp(st,x,H+1.7);
  for(let x=cx-15;x<=cx+15;x+=6)lamp(st,x,H+8.45);
  // ao nhỏ với vịt và cầu trượt bên phải
- const pond=mesh(G.cyl(1,1,.05,24),M(0x5cc6f2,{emissive:0x3aa0e0,emissiveIntensity:.2}),W+3.3,-.02,H-1.5,false);pond.scale.set(1.5,1,1);st.add(pond);
  for(let k=0;k<14;k++){const a=k/14*6.28;st.add(mesh(G.sph(.14,6),M(0xc9c2b4),W+3.3+Math.cos(a)*1.52,.0,H-1.5+Math.sin(a)*1.02,false))}
  st.add(mesh(G.box(.12,.9,.12),M(0xf1c40f),W+2.4,.45,1.6),mesh(G.box(.12,.9,.12),M(0xf1c40f),W+2.4,.45,2.4),mesh(G.box(.6,.08,1),M(0x2e86de),W+2.4,.92,2));
  const sl=mesh(G.box(.5,.05,1.6),M(0xe74c3c),W+3.05,.5,2);sl.rotation.z=-.62;st.add(sl);
@@ -791,9 +850,25 @@ function buildScenery(){
  // vạch qua đường trước cổng quán
  for(let k=0;k<6;k++)st.add(mesh(G.box(.28,.02,3.6),M(0xffffff),ex-1+k*.4,-.02,H+5.1,false));
  ink(st,.018);scen.add(mergeStatic(st));
+ // nước ao: shader gợn sóng kiểu hoạt hình
+ waterU={time:{value:0},night:{value:0}};
+ const water=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform float time,night;varying vec2 vP;
+  void main(){float r=length(vP);vec3 deep=vec3(.13,.55,.85),shal=vec3(.45,.82,.96),foam=vec3(.93,.98,1.);
+   float w=sin(vP.x*9.+time*1.3)*.5+sin(vP.y*11.-time*1.1+vP.x*3.)*.5;float band=step(.82,w*.5+.5+sin(r*14.-time*1.6)*.12);
+   vec3 c=mix(shal,deep,smoothstep(.2,.95,1.-r));c=mix(c,foam,band*.55);c=mix(c,foam,smoothstep(.88,.97,r)*.8);
+   c=mix(c,c*vec3(.35,.45,.8)+vec3(.05,.05,.1)*sin(time+vP.x*4.),night*.75);gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
+   #include <colorspace_fragment>
+  }`}));
+ water.rotation.x=-Math.PI/2;water.scale.set(1.5,1,1);water.position.set(W+3.3,.012,H-1.5);water.raycast=()=>{};scen.add(water);
+ // vũng sáng dưới đèn đường (hiện khi trời tối)
+ const lt=cvs(128,128,(x)=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(255,220,140,1)');g.addColorStop(.5,'rgba(255,190,90,.45)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+ poolMat=new THREE.MeshBasicMaterial({map:lt,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+ for(const[x,z]of lampSpots){const pl=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),poolMat);pl.rotation.x=-Math.PI/2;pl.position.set(x,.02,z);pl.renderOrder=3;pl.raycast=()=>{};scen.add(pl)}
  // cỏ và hoa dại rải rác
  const free=(x,z)=>!(x>-1.2&&x<W+.4&&z>-1.2&&z<H+1.6)&&!(z>H+1.5&&z<H+9.2)&&!(z<-2.4&&z>-6.4)&&!(x<-2.4&&x>-9.8&&z>H-2.5&&z<H+1.1)&&!(Math.hypot((x-W-3.3)/1.6,(z-H+1.5)/1.1)<1);
- const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.05,.18,4),M(0x5fae3a),260),fl=new THREE.InstancedMesh(G.sph(.055,6),M(0xffffff),140),mt=new THREE.Matrix4();let a=0,b=0;
+ const gm=new THREE.MeshToonMaterial({color:0x5fae3a,gradientMap:grad});grassU={time:{value:0}};gm.onBeforeCompile=sh=>{sh.uniforms.gTime=grassU.time;sh.vertexShader='uniform float gTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat sw=sin(gTime*2.2+instanceMatrix[3].x*.8+instanceMatrix[3].z*.6);transformed.x+=sw*.05*(position.y+.09)/.18;transformed.z+=cos(gTime*1.7+instanceMatrix[3].x)*.02*(position.y+.09)/.18;\n#endif')};
+ const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.05,.18,4),gm,260),fl=new THREE.InstancedMesh(G.sph(.055,6),M(0xffffff),140),mt=new THREE.Matrix4();let a=0,b=0;
  for(let n=0;n<2000&&(a<260||b<140);n++){const x=rnd(cx-18,cx+18),z=rnd(-9,H+14);if(!free(x,z))continue;if(a<260){mt.makeTranslation(x,0,z);tuft.setMatrixAt(a++,mt)}else if(b<140){mt.makeTranslation(x,.05,z);fl.setMatrixAt(b,mt);fl.setColorAt(b++,new THREE.Color(pick([0xff6b8a,0xffd34d,0xffffff,0xb57bff,0xff9f43])))}}
  tuft.count=a;fl.count=b;tuft.raycast=fl.raycast=()=>{};scen.add(tuft,fl);
  spawnMovers();
@@ -847,6 +922,8 @@ function musicTick(){if(!AC||sndMode<2||AC.state!=='running'||document.hidden)re
 setInterval(musicTick,120);
 const SLBL=['Tắt tiếng','Chỉ hiệu ứng','Nhạc + hiệu ứng'];
 const SICO=['<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>','<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a7.5 7.5 0 010 11"/>','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'];
+function dnBtn(){const b=$('dn');b.innerHTML='<svg viewBox="0 0 24 24">'+DICO[dnMode]+'</svg>';b.title=b.ariaLabel=DNL[dnMode]}
+$('dn').onclick=()=>{dnMode=(dnMode+1)%3;try{localStorage.setItem(DK,dnMode)}catch(e){}dnBtn();toast(DNL[dnMode])};dnBtn();
 function soundBtn(){const b=$('snd');b.innerHTML='<svg viewBox="0 0 24 24">'+SICO[sndMode]+'</svg>';b.title=b.ariaLabel=SLBL[sndMode];b.classList.toggle('off',!sndMode)}
 $('snd').onclick=()=>{sndMode=(sndMode+2)%3;try{localStorage.setItem(SK,sndMode)}catch(e){}audio();soundBtn();toast(SLBL[sndMode]);mNext=0;sfx('click')};
 addEventListener('pointerdown',()=>audio(),{capture:true});
