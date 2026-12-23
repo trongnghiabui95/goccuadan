@@ -9,6 +9,7 @@ test('máy chủ phục vụ Bể Cá Vui Vãi và các file đi kèm', async ()
     const html = await (await fetch(base)).text();
     assert.match(html, /<title>Bể Cá Vui Vãi<\/title>/);
     for (const [, src] of html.matchAll(/<script src="([^"]+)"/g)) assert.equal((await fetch(base + src)).status, 200, src);
+    for (const src of ['3d/models.js', '3d/scene.js', '3d/paint.js', '3d/view.js']) assert.equal((await fetch(base + src)).status, 200, src);
     assert.equal((await fetch(base + 'bia.jpg')).status, 200);
   } finally {
     server.close();
