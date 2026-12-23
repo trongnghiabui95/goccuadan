@@ -67,7 +67,7 @@ const FOOD_PRICE = 3, FREE_FROM = 2; // bể tự do mở sau khi qua màn 2
 /* ---------- lưu tiến trình ---------- */
 const KEY = 'bcvv-save';
 const FREE = LEVELS.length - 1;
-const store = { v: 2, un: 0, pets: [], best: {}, run: null, sound: true, shells: 0, perk: {}, own: [], on: [], stat: {}, done: [], gift: { d: '', n: 0 } };
+const store = { v: 2, un: 0, pets: [], best: {}, run: null, sound: true, look: '3d', shells: 0, perk: {}, own: [], on: [], stat: {}, done: [], gift: { d: '', n: 0 } };
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && (j.v === 1 || j.v === 2)) {
   if (j.v === 1) { if (j.run && j.run.lv === 5) j.run.lv = FREE; if (j.best && j.best[5]) { j.best[FREE] = j.best[5]; delete j.best[5]; } j.v = 2; } // bản đầu để bể tự do ở số 5
   Object.assign(store, j);
@@ -94,6 +94,7 @@ function resize() {
   floor = H - bar / S - 16;
   top0 = ($('hud').hidden ? 20 : 66) / S;
   bg = front = null; sprites.clear(); spritePx = 0;
+  if (view3) view3.resize();
   if (G) for (const o of [...G.fish, ...G.drops, ...G.pets, ...G.foes]) { o.x = clamp(o.x, 20, W - 20); o.y = Math.min(o.y, floor); }
 }
 function background(name) {
@@ -435,6 +436,9 @@ function drawFish(c, f) {
   const p = sprite([f.kind, f.stage, f.kind === 'chep' && f.stage < 3 ? f.v % 4 : 0, ph, md, open, puff, sick].join(), hw * k, hh * k, (q) => FISH_ART[f.kind](q, { t: ph / PHASES * TAU, v: f.v, stage: f.stage, mood: md, open, puff, sick }));
   if (f.kind === 'sao') c.drawImage(p, -p.hw, -p.hh, p.hw * 2, p.hh * 2); else warp(c, p, f.t, f.dead ? 0 : (f.kind === 'noc' ? 2 : 6) * k);
   c.restore();
+  thought(c, f);
+}
+function thought(c, f) {
   if (!f.dead && f.kind !== 'sao' && f.hunger < 0.3) { // bong bóng nghĩ tới đồ ăn
     const r = radius(f), y = f.y - r - 20 - (f.kind === 'mu' ? 14 : 0), x = f.x + 12;
     dot(c, x - 11, y + 15, 2.6, '#fff', 1.4); dot(c, x, y, 12, '#fff', 2);
@@ -456,22 +460,31 @@ function drawFoe(c, q) { // quái đổi dáng liên tục nên vẽ lại mỗi
   if (q.frozen > 0) { s.globalCompositeOperation = 'source-atop'; s.fillStyle = 'rgba(150,225,255,.62)'; s.fillRect(-hw, -hh, hw * 2, hh * 2); s.globalCompositeOperation = 'source-over'; }
   if (q.glow) glow(c, q.x, q.y, 150, '255,240,110', 0.8);
   c.save(); c.translate(q.x, q.y); flip(c, q, q.size); if (!['muc', 'bachtuoc', 'suadoc'].includes(q.kind)) c.rotate(clamp(q.vy / 400, -0.3, 0.3)); c.drawImage(stage, -hw, -hh, hw * 2, hh * 2); c.restore();
+  hpBar(c, q);
+}
+function hpBar(c, q) {
   const bw = 80 * q.size, y = q.y - (q.r + (q.kind === 'bachtuoc' ? 54 : q.kind === 'longden' ? 46 : 34) * q.size);
   shape(c, '#43201c', () => c.roundRect(q.x - bw / 2, y, bw, 10, 5), 3); if (q.hp > 0) { c.fillStyle = q.frozen > 0 ? '#5fd0ff' : '#ff5a4a'; c.beginPath(); c.roundRect(q.x - bw / 2, y, Math.max(8, bw * q.hp / q.max), 10, 5); c.fill(); }
 }
+function dropGlow(c, d) {
+  const gl = { ngoc: '90,255,170', kc: '130,220,255', ruby: '255,90,130', sao: '255,230,110', vang: '255,200,60' }[d.kind];
+  if (gl) glow(c, d.x, d.y, d.kind === 'vang' ? 26 : 40, gl, 0.6 + 0.25 * Math.sin(d.t * 5));
+}
 const night = document.createElement('canvas');
 function drawDark(c, a) { // bể tối om, chỉ còn quanh nguồn sáng
-  const q = 0.25; night.width = Math.ceil(W * q); night.height = Math.ceil(H * q); const n = night.getContext('2d'); n.scale(q, q);
-  n.fillStyle = 'rgba(8,4,34,.9)'; n.fillRect(0, 0, W, H); n.globalCompositeOperation = 'destination-out';
+  const q = 0.25; night.width = Math.ceil(W * q) + 2; night.height = Math.ceil(H * q) + 2; const n = night.getContext('2d'); n.scale(q, q);
+  n.fillStyle = 'rgba(8,4,34,.9)'; n.fillRect(0, 0, night.width / q, night.height / q); n.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r) => { const g = n.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); n.fillStyle = g; n.beginPath(); n.arc(x, y, r, 0, TAU); n.fill(); };
   for (const f of G.foes) hole(f.x + (f.kind === 'longden' ? 78 * f.face : 0), f.y - (f.kind === 'longden' ? 58 : 0), 170);
   for (const f of G.fish) if (f.kind === 'chep' && f.stage === 3) hole(f.x, f.y, 100);
   for (const p of G.pets) if (p.kind === 'sua') hole(p.x, p.y, 150);
   for (const p of fx) if (p.kind === 'shot') hole(p.x, p.y, 120);
-  c.globalAlpha = a; c.drawImage(night, 0, 0, W, H); c.globalAlpha = 1;
+  c.globalAlpha = a; c.drawImage(night, 0, 0, night.width / q, night.height / q); c.globalAlpha = 1;
 }
 let demo = null, clock = 0;
+let view3 = null; // có giá trị khi đang xem bằng hình 3D
 function render() {
+  if (view3) return view3.draw();
   const c = ctx, name = G ? G.L.bg : 'sen', T = THEMES[name], k = S * dpr;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(background(name), 0, 0);
   const sh = G && G.shake > 0 ? G.shake * 16 : 0;
@@ -490,11 +503,14 @@ function render() {
     for (const p of o.pets) if (p.kind === 'cua') drawPet(c, p);
     for (const q of o.foes) drawFoe(c, q);
     for (const b of o.shots || []) { glow(c, b.x, b.y, 46, '255,140,40'); dot(c, b.x, b.y, 14 + Math.sin(b.t * 14) * 1.5, '#ff6a2c', 2.4); dot(c, b.x, b.y, 7, '#ffe37a'); if (Math.random() < 0.4) fx.push({ kind: 'fire', x: b.x, y: b.y, vx: rand(-20, 20), vy: rand(-20, 20), life: 0.4, max: 0.6, r: 8 }); }
-    for (const d of o.drops) { if (d.rest > 5 + perk('ben') * 3 && Math.floor(d.rest * 8) % 2) continue; const gl = { ngoc: '90,255,170', kc: '130,220,255', ruby: '255,90,130', sao: '255,230,110', vang: '255,200,60' }[d.kind]; if (gl) glow(c, d.x, d.y, d.kind === 'vang' ? 26 : 40, gl, 0.6 + 0.25 * Math.sin(d.t * 5)); c.save(); c.translate(d.x, d.y); drawCoin(c, d.kind, d.t); c.restore(); }
+    for (const d of o.drops) { if (d.rest > 5 + perk('ben') * 3 && Math.floor(d.rest * 8) % 2) continue; dropGlow(c, d); c.save(); c.translate(d.x, d.y); drawCoin(c, d.kind, d.t); c.restore(); }
   }
   paintWeeds(c, W, floor, T, clock, true);
   c.fillStyle = '#fff'; for (let i = 0; i < 26; i++) { c.globalAlpha = 0.12 + (i % 4) * 0.08; c.beginPath(); c.arc((i * 97.3 + clock * (3 + i % 5)) % W, (i * 61.7 + Math.sin(clock * 0.4 + i) * 18 + H - (clock * (2 + i % 3)) % H) % H, 1 + (i % 3) * 0.7, 0, TAU); c.fill(); }
   c.globalAlpha = 0.4; c.drawImage(front, 0, 0, W, H); c.globalAlpha = 1;
+  overlay(c);
+}
+function overlay(c) { // tối, mực, hạt, chữ: dùng chung cho hình 2D và 3D
   if (G && G.dark > 0.02) drawDark(c, G.dark);
   if (G && G.ink > 0) { c.fillStyle = '#241038'; c.globalAlpha = Math.min(0.72, G.ink * 0.5); for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(W * ((i * 0.37 + 0.15) % 1), top0 + (floor - top0) * ((i * 0.23 + 0.2) % 1), 70 + (i % 3) * 26 + Math.sin(clock * 2 + i) * 6, 0, TAU); c.fill(); } c.globalAlpha = 1; }
   for (const p of fx) {
@@ -504,7 +520,7 @@ function render() {
     else if (p.kind === 'star') { c.fillStyle = p.col; c.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? p.r * 0.8 : p.r * 2.2, q = i * TAU / 8 + p.life * 3; c.lineTo(p.x + Math.cos(q) * r, p.y + Math.sin(q) * r); } c.fill(); }
     else if (p.kind === 'bubble') { c.globalAlpha = 0.75; c.lineWidth = 1.6; c.strokeStyle = '#fff'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.stroke(); dot(c, p.x - p.r * 0.35, p.y - p.r * 0.35, p.r * 0.25, '#fff'); }
     else if (p.kind === 'shot') { const e = 1 - p.life / p.max, r = (16 + p.lv * 7) * (0.5 + e); c.lineWidth = 5 * (1 - e) + 1; c.strokeStyle = ['#d8f7ff', '#c8ffd8', '#ffe6a0', '#ffc2ae', '#eccbff'][p.lv]; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) dot(c, p.x + Math.cos(i * 1.05) * r * 1.3, p.y + Math.sin(i * 1.05) * r * 1.3, 4 * (1 - e) + 1, c.strokeStyle); }
-    else if (p.kind === 'fly') { const e = 1 - p.life / p.max, q = e * e; c.globalAlpha = 1; c.save(); c.translate(p.sx + (34 / S - p.sx) * q, p.sy + (30 / S - p.sy) * q); c.scale(1 - q * 0.4, 1 - q * 0.4); drawCoin(c, p.coin, 0); c.restore(); }
+    else if (p.kind === 'fly') { const e = 1 - p.life / p.max, q = e * e; c.globalAlpha = 1; c.save(); c.translate(p.sx + (34 / S - p.sx) * q, p.sy + (30 / S - p.sy) * q); c.scale(1 - q * 0.4, 1 - q * 0.4); if (view3) c.drawImage(view3.thumb('item:' + p.coin), -16, -16, 32, 32); else drawCoin(c, p.coin, 0); c.restore(); }
     else { c.font = '800 ' + p.size + 'px "Baloo 2",system-ui,sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText(p.s, p.x, p.y); c.fillStyle = p.col; c.fillText(p.s, p.x, p.y); }
   }
   c.globalAlpha = 1;
@@ -520,7 +536,19 @@ const ICON = {
   nhieu: (c) => { c.scale(1.2, 1.2); for (const [x, y] of [[-9, 5], [8, 7], [0, -7]]) { c.save(); c.translate(x, y); drawFood(c, G ? G.up.ngon : 0, x); c.restore(); } },
   sung: (c) => { c.translate(-3, -1); c.scale(0.95, 0.95); drawGun(c, Math.min(4, (G ? G.up.sung : 0) + 1)); }, khoa: (c) => { c.translate(-2, 2); drawKey(c); },
 };
-function paintIcon(el, fn, box = 60) { const n = Math.round(el.clientWidth * 2) || 88; el.width = el.height = n; const c = el.getContext('2d'); c.translate(n / 2, n / 2); c.scale(n / box, n / box); fn(c); }
+// tên mô hình 3D ứng với từng biểu tượng
+function key3(id) {
+  const up = G ? G.up : { ngon: 0, sung: 0 };
+  if (id === 'chep') return 'chep,1,0'; if (FISH[id]) return id;
+  if (id === 'ngon') return 'item:f' + Math.min(2, up.ngon + 1); if (id === 'nhieu') return 'nhieu' + up.ngon; if (id === 'sung') return 'item:sung' + Math.min(4, up.sung + 1); if (id === 'khoa') return 'item:khoa';
+  return PETS[id] ? 'pet:' + id : FOES[id] ? 'foe:' + id : DECOR[id] ? 'prop:' + id : { von: 'item:vang', no: 'chep,1,1', ben: 'item:bac', hoi: 'item:sao', vo: 'item:vo' }[id];
+}
+function paintIcon(el, fn, box = 60, id = '') {
+  id = id || el.id.replace(/^[hs]-/, ''); const k = view3 && key3(id === 'sung' && el.id === 's-sung' ? 'sung' : id);
+  if (k) { const n = Math.round(el.clientWidth * 2) || 88; el.width = el.height = n; const c = el.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(view3.thumb(k), 0, 0, n, n); return; }
+  paintIcon2(el, fn, box);
+}
+function paintIcon2(el, fn, box) { const n = Math.round(el.clientWidth * 2) || 88; el.width = el.height = n; const c = el.getContext('2d'); c.translate(n / 2, n / 2); c.scale(n / box, n / box); fn(c); }
 function buildBar() {
   const btn = (id) => `<button id="buy-${id}" class="${id === 'khoa' ? 'key' : FISH[id] ? 'fish' : ''}"><canvas></canvas><span>${id === 'khoa' ? 'Chìa khoá' : (FISH[id] || UP[id]).name}</span><b></b></button>`;
   $('bar').innerHTML = `<div class="fishes">${G.L.shop.filter((id) => FISH[id]).map(btn).join('')}</div><div class="tools">${G.L.shop.filter((id) => !FISH[id]).map(btn).join('')}</div>`;
@@ -540,14 +568,14 @@ function hud() {
     b.classList.toggle('poor', p != null && G.coins < p); b.classList.toggle('max', p == null);
     b.lastChild.textContent = p == null ? 'Tối đa' : id === 'khoa' ? fmt(p) + ' · ' + G.keys + '/3' : fmt(p);
   }
-  const ic = JSON.stringify(G.up); if (ic !== G.icons) { G.icons = ic; for (const id of G.L.shop) paintIcon($('buy-' + id).firstChild, ICON[id]); }
+  const ic = JSON.stringify(G.up); if (ic !== G.icons) { G.icons = ic; for (const id of G.L.shop) paintIcon($('buy-' + id).firstChild, ICON[id], 60, id); }
 }
 let toastT = 0;
 function toast(s, sec = 3.4) { $('toast').textContent = s; $('toast').classList.add('on'); toastT = sec; }
 
 function sheet(html, cls = '') { $('sheet').className = cls; $('card').innerHTML = html; $('sheet').hidden = false; $('card').scrollTop = 0; $('card').querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { Sound.init(); Sound.play('click'); act(b.dataset.a, b); }; }); }
 function closeSheet() { $('sheet').hidden = true; }
-function icons(map) { for (const [id, fn, box] of map) paintIcon($(id), fn, box); }
+function icons(map) { for (const [id, fn, box, k] of map) paintIcon($(id), fn, box, k); }
 
 function home() {
   G = null; paused = false; Sound.danger = false; lastHud = ''; $('toast').classList.remove('on');
@@ -565,11 +593,16 @@ function play(lv, run) {
   hud(); save();
   if (!run) { paused = true; sheet(`<h2>${!G.L.free ? 'Màn ' + (lv + 1) + ': ' : ''}${G.L.name}</h2><p>${G.L.intro}</p><button class="big" data-a="go">Bắt đầu nuôi</button>`); }
 }
+const mapQueue = [];
+function nextMap() { // dựng từng cảnh thu nhỏ một để máy không khựng
+  const q = mapQueue.shift(); if (!q) return; if (q[0].isConnected && view3) { const c = q[0].getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(view3.sceneThumb(q[1]), 0, 0, 320, 180); } setTimeout(nextMap, 16);
+}
 function openMap() {
   const T = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   sheet(`<h2>Chọn bể</h2><div class="map">${LEVELS.map((L, i) => { const ok = L.free ? store.un >= FREE_FROM : i <= store.un, b = store.best[i];
     return `<button data-a="lv" data-i="${i}" ${ok ? '' : 'disabled'}><canvas id="m${i}"></canvas><b>${L.free ? '' : i + 1 + '. '}${L.name}</b><small>${!ok ? (L.free ? 'Mở sau khi qua màn 2' : 'Qua màn ' + i + ' để mở') : b ? (L.free ? 'Kỷ lục ' + fmt(b) + ' xu' : 'Nhanh nhất ' + T(b)) : 'Chưa chơi xong'}</small></button>`; }).join('')}</div><button data-a="close">Quay lại</button>`, 'wide');
-  LEVELS.forEach((L, i) => { const el = $('m' + i); el.width = 320; el.height = 180; const c = el.getContext('2d'); c.scale(0.4, 0.4); paintScene(c, 800, 450, 380, L.bg); });
+  LEVELS.forEach((L, i) => { const el = $('m' + i); el.width = 320; el.height = 180; const c = el.getContext('2d'); c.scale(0.4, 0.4); if (view3) mapQueue.push([el, L.bg]); else paintScene(c, 800, 450, 380, L.bg); });
+  if (view3) nextMap();
 }
 function help() {
   const foe = (k, s, dx = 0) => ['h-' + k, (c) => { c.translate(dx, 0); FOE_ART[k](c, { t: 1 }); }, s];
@@ -582,7 +615,7 @@ function help() {
 }
 function pauseMenu() {
   if (!G || G.state !== 'play') return; paused = true; save();
-  sheet(`<h2>Tạm dừng</h2><button class="big" data-a="go">Chơi tiếp</button><button data-a="help">Cách chơi</button><button data-a="again">Chơi lại màn này</button><button data-a="home">Về màn hình chính</button>`);
+  sheet(`<h2>Tạm dừng</h2><button class="big" data-a="go">Chơi tiếp</button><button data-a="help">Cách chơi</button><button class="look" data-a="look">${view3 ? 'Đổi sang hình 2D' : 'Đổi sang hình 3D'}</button><button data-a="again">Chơi lại màn này</button><button data-a="home">Về màn hình chính</button>`);
 }
 function finish(won) {
   const { lv, L, t, earned } = G; paused = true; G.state = 'done';
@@ -591,7 +624,7 @@ function finish(won) {
     store.un = Math.max(store.un, lv + 1); store.best[lv] = Math.min(store.best[lv] || 1e9, Math.round(t)); bump('thang'); const sh = isNew ? 6 : 2; store.shells += sh; save(); Sound.play('win');
     const p = PETS[L.pet], last = lv === FREE - 1;
     sheet(`<h2>${last ? 'Phá đảo rồi!' : 'Mở được rương!'}</h2><canvas id="prize"></canvas><h3>${isNew ? 'Bạn mới: ' : ''}${p.name}</h3><p>${p.info}</p><p class="wallet">Thưởng ${shellTag(sh)}</p><button class="big" data-a="lv" data-i="${lv + 1}">${last ? 'Chơi Bể tự do' : 'Sang màn ' + (lv + 2)}</button><button data-a="home">Về màn hình chính</button>`, 'win');
-    icons([['prize', (c) => PET_ART[L.pet](c, { t: 1 }), 112]]);
+    icons([['prize', (c) => PET_ART[L.pet](c, { t: 1 }), 112, L.pet]]);
   } else {
     let rec = false; if (L.free && earned > (store.best[lv] || 0)) { store.best[lv] = Math.round(earned); rec = true; } save();
     sheet(`<h2>Bể trống trơn rồi</h2><p>${L.free ? `Bạn kiếm được ${fmt(earned)} xu${rec ? ', kỷ lục mới!' : '. Kỷ lục là ' + fmt(store.best[lv]) + ' xu.'}` : 'Nhớ cho cá ăn đều và để dành ít xu phòng khi quái tới.'}</p><button class="big" data-a="again">Nuôi lại từ đầu</button><button data-a="home">Về màn hình chính</button>`);
@@ -601,6 +634,7 @@ function act(a, b) {
   if (a === 'go') { closeSheet(); paused = false; }
   else if (a === 'close') { if (G) pauseMenu(); else closeSheet(); }
   else if (a === 'help') help();
+  else if (a === 'look') setLook(view3 ? '2d' : '3d');
   else if (a === 'map') openMap();
   else if (a === 'shop') openShop();
   else if (a === 'quests') openQuests();
@@ -610,6 +644,20 @@ function act(a, b) {
   else if (a === 'lv') play(+b.dataset.i);
 }
 function soundIcon() { document.querySelectorAll('.snd').forEach((b) => { b.classList.toggle('off', !Sound.on); b.setAttribute('aria-pressed', Sound.on); }); }
+
+/* ---------- hình 3D hay 2D ---------- */
+let mod3 = null, loading3 = false;
+async function setLook(want) {
+  store.look = want;
+  if (want === '3d' && !mod3 && !loading3) {
+    loading3 = true; lookLabel();
+    try { mod3 = (await import('./3d/view.js')).view; } catch (e) { console.warn('Không mở được hình 3D', e); toast('Chưa mở được hình 3D, tạm dùng hình 2D.'); if (!(e instanceof TypeError)) store.look = '2d'; /* rớt mạng thì lần vào sau thử lại */ }
+    loading3 = false;
+  }
+  view3 = store.look === '3d' ? mod3 : null; $('c3').hidden = !view3; maxDpr = 2; slow = 0;
+  resize(); if (G) { G.icons = ''; lastHud = ''; hud(); } lookLabel(); try { localStorage.setItem(KEY, JSON.stringify({ ...store, run: G ? snapshot() : store.run })); } catch (e) { /* bỏ qua */ }
+}
+function lookLabel() { document.querySelectorAll('.look').forEach((b) => { b.textContent = loading3 ? 'Đang tải 3D...' : view3 ? 'Đổi sang hình 2D' : 'Đổi sang hình 3D'; b.disabled = loading3; }); }
 
 /* ---------- vào ván ---------- */
 document.querySelectorAll('.snd').forEach((b) => { b.onclick = () => { Sound.init(); Sound.on = store.sound = !Sound.on; soundIcon(); save(); }; });
@@ -634,12 +682,12 @@ setInterval(() => { if (G && !paused && G.state === 'play') save(); }, 5000);
 let last = 0, slow = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; clock += dt;
-  if (raw > 0.026 && raw < 0.2) { if (++slow > 120 && maxDpr > 1) { maxDpr = maxDpr > 1.5 ? 1.5 : 1; slow = 0; resize(); } } else slow = Math.max(0, slow - 1); // máy yếu thì giảm độ nét
+  if (raw > 0.026 && raw < 0.2) { if (++slow > 120 && maxDpr > 1) { maxDpr = maxDpr > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 400 && view3) { toast('Máy hơi đuối với hình 3D. Muốn mượt hơn thì bấm tạm dừng rồi đổi sang hình 2D.', 6); slow = -1e9; } } else slow = Math.max(0, slow - 1); // máy yếu thì giảm độ nét
   if (!paused) update(dt);
   if (!G && demo) { demo.fish.forEach((f) => { f.t += dt * 6; wander(f, dt, 34); move(f, dt, 40); }); if (Math.random() < dt * 1.5) bubble(rand(0, W), floor); }
   if (G) { G.shown += (G.coins - G.shown) * Math.min(1, dt * 12); if (Math.abs(G.coins - G.shown) < 0.6) G.shown = G.coins; hud(); }
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
   render(); requestAnimationFrame(frame);
 }
-home(); requestAnimationFrame(frame);
+home(); requestAnimationFrame(frame); if (store.look === '3d') setLook('3d'); else lookLabel();
 if (document.fonts) document.fonts.ready.then(resize);

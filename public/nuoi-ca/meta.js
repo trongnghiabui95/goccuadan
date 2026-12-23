@@ -36,7 +36,7 @@ function takeGift() {
   store.gift = { d: dayKey(new Date()), n: store.gift.d === dayKey(y) ? store.gift.n + 1 : 1 };
   const win = 2 + Math.min(store.gift.n, 5); store.shells += win; save(); Sound.play('gem'); homeInfo();
   sheet(`<h2>Quà hôm nay</h2><canvas id="prize"></canvas><h3>${win} vỏ sò</h3><p>Ngày thứ ${store.gift.n} liên tiếp. Mai vào tiếp thì quà ${store.gift.n < 5 ? 'nhiều hơn' : 'vẫn nhiều như vầy'}.</p><button class="big" data-a="close">Nhận quà</button>`, 'win');
-  icons([['prize', (c) => { c.scale(1.6, 1.6); drawShell(c); }, 100]]);
+  icons([['prize', (c) => { c.scale(1.6, 1.6); drawShell(c); }, 100, 'vo']]);
 }
 const shellTag = (n) => `<i class="shell"></i>${n}`;
 function openShop() {
