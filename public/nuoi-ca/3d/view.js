@@ -2,22 +2,25 @@
 // Chữ, thanh máu, hiệu ứng nhỏ vẫn vẽ trên canvas 2D trong suốt nằm phía trên.
 import { T, build, spec, eyeParts, part, ball, chestParts } from './models.js';
 import { U, setup, material, envLight, buildScene, backdrop, look } from './scene.js';
+import { paint, canvasMesh, shadeCam } from './paint.js';
 
 const PI = Math.PI, cv = document.getElementById('c3'), renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 setup();
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 40, 5000), hemi = new T.HemisphereLight('#fff', '#456', 1.5), sun = new T.DirectionalLight('#fff', 2.5), fillL = new T.DirectionalLight('#fff', 0.75);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 40, 5000), hemi = new T.HemisphereLight('#fff', '#456', 1.15), sun = new T.DirectionalLight('#fff', 2.7), fillL = new T.DirectionalLight('#fff', 0.8);
 scene.environment = envLight(renderer); scene.environmentIntensity = 0.55;
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 2; sun.shadow.radius = 5; fillL.position.set(-0.3, 0.25, 1);
-scene.add(backdrop(), hemi, sun, sun.target, fillL);
+// điện thoại có thể thu hồi bộ nhớ hình khi chuyển ứng dụng: quay lại thì vẽ lại từ đầu
+cv.addEventListener('webglcontextlost', (e) => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { scene.environment = envLight(renderer); art = null; envKey = ''; });
+const water = backdrop(), wall = canvasMesh(); wall.visible = false; scene.add(water, wall, hemi, sun, sun.target, fillL);
 
-let D = 1000, floorY = 0, env = null, envKey = '', still = false;
+let D = 1000, floorY = 0, env = null, envKey = '', art = null;
 const lift = (g) => { g.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material && !o.userData.shared) o.material.dispose(); }); };
 
 /* ---------- kho mô hình ---------- */
 const geos = new Map(), eyeGeos = new Map(), eyeMat = material({ rough: 0.12, env: 1 }), mouthMat = material({ rough: 0.5 }), mouthGeo = build([part(ball(1, 16), '#7a1224')]), lipGeo = build([part(new T.TorusGeometry(1, 0.32, 8, 18), '#ff9d8a', { rot: [0, PI / 2, 0] })]);
 function model(key) { let m = geos.get(key); if (!m) { m = spec(key); m.geo = build(m.parts); m.parts = null; geos.set(key, m); } return m; }
-function eyes(key, m, mood) { const k = key + mood; let g = eyeGeos.get(k); if (!g) eyeGeos.set(k, g = build(eyeParts(m.eyes, mood))); return g; }
+function eyes(key, m, mood) { const k = key + mood; let g = eyeGeos.get(k); if (!g) eyeGeos.set(k, g = build(eyeParts(m.eyes, mood, m.iris))); return g; }
 const keep = (m) => { m.userData.shared = true; return m; };
 function make(key, mood = 'ok') {
   const m = model(key), g = new T.Group(), tilt = new T.Group(), mat = material(m), body = new T.Mesh(m.geo, mat); body.castShadow = true; tilt.add(body); g.add(tilt);
@@ -50,13 +53,17 @@ const decor = new Map(); let prize = null;
 function resize3() {
   D = H / 2 / Math.tan(cam.fov * PI / 360); cam.aspect = W / H; cam.position.set(0, 0, D); cam.near = D * 0.2; cam.far = D + 2600; cam.updateProjectionMatrix();
   renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); renderer.getDrawingBufferSize(U.uRes.value);
-  U.uNear.value = D + 60; U.uFar.value = D + 1150; floorY = H / 2 - floor - 4; envKey = '';
+  U.uNear.value = D + 190; U.uFar.value = D + 1250; floorY = H / 2 - floor - 4; envKey = '';
   const r = Math.max(W, H) * 0.62; Object.assign(sun.shadow.camera, { left: -r, right: r, top: 420, bottom: -420, near: 10, far: H * 2 + 400 }); sun.shadow.camera.updateProjectionMatrix();
 }
 function light(L) { hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); sun.color.set(L.sun); sun.position.set(60, H, 130); sun.target.position.set(0, floorY, -20); }
 function setEnv(name) {
   const k = [name, W, H, floor].join(); if (k === envKey) { return; }
-  envKey = k; if (env) { scene.remove(env); lift(env); } env = buildScene(name, W, H, D, floorY); light(env.userData.look); scene.add(env);
+  envKey = k; if (env) { scene.remove(env); lift(env); } env = buildScene(name, W, H, D, floorY); const L = env.userData.look, S = env.userData.still; light(L);
+  // chụp riêng phần tĩnh thành tranh nền
+  const hid = scene.children.filter((o) => o.visible && !o.isLight && o !== water && o !== sun.target); hid.forEach((o) => { o.visible = false; }); water.visible = true; scene.add(S);
+  if (art) art.free(); art = paint(renderer, scene, cam, L); art.use(); scene.remove(S); const keepGeo = env.children[0].geometry; S.traverse((o) => { if (o.geometry && o.geometry !== keepGeo) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  hid.forEach((o) => { o.visible = true; }); water.visible = false; wall.visible = true; scene.add(env);
 }
 
 /* ---------- soi trạng thái ván chơi ---------- */
@@ -73,7 +80,7 @@ function sync() {
     for (const f of o.fish) {
       const n = node(f, f.kind === 'chep' ? `chep,${f.stage},${f.stage < 3 ? f.v % 4 : 0}` : f.kind), u = n.userData, m = u.m;
       place(n, f.x, f.y, f.kind === 'sao' ? 34 : depth(n, f.y)); face(n, f.face, m); u.u.uT.value = f.t;
-      let s = 1 + Math.sin(f.pop * PI) * 0.35; const [a, b, c, k] = f.dead ? [0.5, 0.55, 0.45, 0.75] : f.kind === 'noc' && f.puff > 0.02 ? [1.9, 0.5, 0.08, f.puff * 0.62] : [0.5, 0.58, 0.42, clamp((0.3 - f.hunger) / 0.25, 0, 1) * 0.7]; u.u.uTint.value.set(a, b, c, k);
+      let s = 1 + Math.sin(f.pop * PI) * 0.35; const [a, b, c, k] = f.dead ? [0.5, 0.55, 0.45, 0.75] : f.kind === 'noc' && f.puff > 0.02 ? [1.5, 0.26, 0.03, f.puff * 0.66] : [0.5, 0.58, 0.42, clamp((0.3 - f.hunger) / 0.25, 0, 1) * 0.7]; u.u.uTint.value.set(a, b, c, k);
       if (f.kind === 'noc') s *= 1 + f.puff * 0.55; if (f.dead) s *= clamp(4 - f.dead, 0, 1); n.scale.setScalar(Math.max(0.01, s));
       u.tilt.rotation.z = f.dead ? PI : clamp(-f.vy / 260, -0.45, 0.45); u.tilt.rotation.x = (m.tilt || 0) * 1.3 * Math.cos(n.rotation.y); if (f.kind === 'sao') { u.tilt.rotation.z = Math.sin(f.t * 0.4) * 0.06; u.tilt.rotation.x = -0.35; }
       setMood(n, f.dead ? 'sad' : f.puff > 0.4 || (f.kind === 'kiem' && f.scared > 0) ? 'angry' : mood(f)); setOpen(n, f.open);
@@ -93,7 +100,7 @@ function top(c) { // lớp 2D phía trên
 }
 
 /* ---------- ảnh nhỏ cho nút bấm và bảng ---------- */
-const studio = new T.Scene(), sc = new T.PerspectiveCamera(24, 1, 1, 2000); { const h = new T.HemisphereLight('#ffffff', '#b89a90', 2.1), d = new T.DirectionalLight('#ffffff', 2.4); d.position.set(-0.5, 1, 0.9); studio.add(h, d); }
+const studio = new T.Scene(), sc = new T.PerspectiveCamera(24, 1, 1, 2000); { const h = new T.HemisphereLight('#ffffff', '#8a7a90', 1.3), d = new T.DirectionalLight('#ffffff', 2.1); d.position.set(-0.5, 1, 0.9); studio.add(h, d); }
 const shots = new Map();
 function snap(w, h, sn, c) { // vẽ một khung ra canvas riêng rồi trả lại như cũ
   const out = document.createElement('canvas'); out.width = w; out.height = h; renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.getDrawingBufferSize(U.uRes.value); renderer.setClearColor(0, 0); renderer.render(sn, c); out.getContext('2d').drawImage(cv, 0, 0); return out;
@@ -108,8 +115,10 @@ export function thumb(key) {
 const vista = new Map();
 export function sceneThumb(name) {
   let c = vista.get(name); if (c) return c; const w = 800, h = 450, d = h / 2 / Math.tan(cam.fov * PI / 360), s = new T.Scene(), q = new T.PerspectiveCamera(cam.fov, w / h, 50, d + 2600), k = [U.uNear.value, U.uFar.value]; q.position.set(0, 0, d);
-  const e = buildScene(name, w, h, d, h / 2 - 385); e.userData.tick(7); U.uTime.value = 7; U.uNear.value = d + 60; U.uFar.value = d + 1150; const L = e.userData.look, a = new T.HemisphereLight(L.hemi[0], L.hemi[1], 1.5), b = new T.DirectionalLight(L.sun, 2.5); b.position.set(60, h, 130); s.add(backdrop(), e, a, b); s.environment = scene.environment; s.environmentIntensity = 0.55;
-  c = snap(480, 270, s, q); lift(e); [U.uNear.value, U.uFar.value] = k; look(G ? G.L.bg : 'sen'); restore(); vista.set(name, c); return c;
+  const e = buildScene(name, w, h, d, h / 2 - 385); e.userData.tick(7); U.uTime.value = 7; U.uNear.value = d + 190; U.uFar.value = d + 1250; const L = e.userData.look, a = new T.HemisphereLight(L.hemi[0], L.hemi[1], 1.5), b = new T.DirectionalLight(L.sun, 2.5); b.position.set(60, h, 130); s.add(backdrop(), e, a, b); s.environment = scene.environment; s.environmentIntensity = 0.55;
+  s.add(e.userData.still); e.visible = false; const out = document.createElement('canvas'); out.width = 480; out.height = 270; renderer.setPixelRatio(1); renderer.setSize(960, 540, false); renderer.getDrawingBufferSize(U.uRes.value); renderer.setClearColor(0, 0);
+  const cu = shadeCam(), p = paint(renderer, s, q, L), m = canvasMesh(), s2 = new T.Scene(); p.use(); s2.add(m); renderer.render(s2, q); const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, 480, 270); c = out; p.free(); lift(e.userData.still); lift(e); cu(); if (art) art.use();
+  [U.uNear.value, U.uFar.value] = k; look(G ? G.L.bg : 'sen'); restore(); vista.set(name, c); return c;
 }
 export const view = {
   resize: resize3, thumb, sceneThumb,

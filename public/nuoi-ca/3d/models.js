@@ -18,9 +18,9 @@ function part(geo, color, o = {}) {
   const m = new T.Matrix4().compose(new V3(...(o.at || [0, 0, 0])), new T.Quaternion().setFromEuler(new T.Euler(...(o.rot || [0, 0, 0]))), typeof o.s === 'number' ? new V3(o.s, o.s, o.s) : new V3(...(o.s || [1, 1, 1])));
   g.applyMatrix4(m);
   if (m.determinant() < 0) for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const q = (i + 1) * a.itemSize + k, r = q + a.itemSize, t = a.array[q]; a.array[q] = a.array[r]; a.array[r] = t; } // soi gương thì đảo chiều mặt
-  const P = g.attributes.position, N = g.attributes.normal, n = P.count, C = new Float32Array(n * 3), B = new Float32Array(n * 4), L = new Float32Array(n).fill(o.glow || 0);
+  const own = color === null && g.attributes.color, P = g.attributes.position, N = g.attributes.normal, n = P.count, C = new Float32Array(n * 3), B = new Float32Array(n * 4), L = new Float32Array(n).fill(o.glow || 0);
   for (let i = 0; i < n; i++) {
-    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), c = typeof color === 'function' ? color(x, y, z, N.getY(i)) : col(color);
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), c = own ? tmp.setRGB(own.getX(i), own.getY(i), own.getZ(i)) : typeof color === 'function' ? color(x, y, z, N.getY(i)) : col(color);
     C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
     if (o.bend) B.set(o.bend(x, y, z), i * 4);
   }
@@ -29,7 +29,7 @@ function part(geo, color, o = {}) {
   return { p: P.array, n: N.array, c: C, b: B, l: L, u: uv };
 }
 export function build(parts) {
-  const all = (k) => { const L = parts.flat(3), a = new Float32Array(L.reduce((s, q) => s + q[k].length, 0)); let o = 0; for (const q of L) { a.set(q[k], o); o += q[k].length; } return a; };
+  const all = (k) => { const L = parts.flat(Infinity), a = new Float32Array(L.reduce((s, q) => s + q[k].length, 0)); let o = 0; for (const q of L) { a.set(q[k], o); o += q[k].length; } return a; };
   const g = new T.BufferGeometry();
   for (const [k, name, n] of [['p', 'position', 3], ['n', 'normal', 3], ['c', 'color', 3], ['b', 'aBend', 4], ['l', 'aGlow', 1], ['u', 'uv', 2]]) g.setAttribute(name, new T.BufferAttribute(all(k), n));
   g.computeBoundingSphere(); g.boundingSphere.radius *= 1.3; return g;
@@ -72,23 +72,48 @@ function fin(draw, d = 1.2, r = 1.3) {
 }
 // ống thuôn dọc theo đường cong; r(t) là bán kính
 function tube(pts, r, n = 20, d = 10) {
-  const cv = new T.CatmullRomCurve3(pts.map((p) => new V3(...p))), g = new T.TubeGeometry(cv, n, 1, d), P = g.attributes.position, c = new V3(), v = new V3();
+  const cv = new T.CatmullRomCurve3(pts.map((p) => new V3(...p))); cv.arcLengthDivisions = Math.max(12, pts.length * 5); const g = new T.TubeGeometry(cv, n, 1, d), P = g.attributes.position, c = new V3(), v = new V3();
   const f = typeof r === 'function' ? r : () => r;
   for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, c); const k = i === 0 || i === n ? 0.02 : f(i / n); for (let j = 0; j <= d; j++) { const q = i * (d + 1) + j; v.fromBufferAttribute(P, q).sub(c).multiplyScalar(k).add(c); P.setXYZ(q, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;
 }
+// vây có nan: căng từ gốc [a, b] tới mép (đường cong qua các điểm edge), nan nổi, mép lượn, rãnh sậm
+function ray(a, b, edge, ribs, [c0, c1, c2], o = {}) {
+  const cv = new T.CatmullRomCurve3(edge.map(([x, y]) => new V3(x, y, 0))), nt = ribs * 6, nr = 7, pos = [], cl = [], idx = [], p = new V3(), c = new T.Color(), th = o.th || 1.5;
+  for (const sd of [1, -1]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= nt; i++) {
+      const t = i / nt, w = 0.5 + 0.5 * Math.cos(TAU * ribs * t); cv.getPoint(t, p);
+      for (let j = 0; j <= nr; j++) {
+        const r = j / nr, k = r * (1 - (1 - w) * 0.1 * r), x0 = lerp(a[0], b[0], t), y0 = lerp(a[1], b[1], t), side = Math.sin(PI * clamp(t * 1.02, 0, 1)) ** 0.35;
+        pos.push(lerp(x0, p.x, k), lerp(y0, p.y, k), sd * side * (th * (1 - r * 0.8) + w * 1.5 * Math.sin(PI * Math.min(1, r * 0.8 + 0.2))) * (j === nr ? 0.15 : 1));
+        c.copy(col(c0)).lerp(col(c1), smooth(0, 0.9, r)).lerp(col(c2), (1 - w) ** 2 * 0.6 * smooth(0.05, 0.4, r)); cl.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < nt; i++) for (let j = 0; j < nr; j++) { const q = base + i * (nr + 1) + j, e = q + nr + 1; if (sd > 0) idx.push(q, q + 1, e, e, q + 1, e + 1); else idx.push(q, e, q + 1, e, e + 1, q + 1); }
+  }
+  // chiều cuốn của mặt phụ thuộc hướng căng vây, nên tự kiểm và lật lại nếu cần
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
+  let sum = 0; const N = g.attributes.normal; for (let i = 0; i < N.count / 2; i++) sum += N.getZ(i); if (sum < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+  return part(g, null, o);
+}
+const RED = ['#b80f38', '#ff4457', '#7d0830']; // vây đỏ thắm: gốc, mép, rãnh
+const tail = (x, h, len, C, sw, ribs = 7) => ray([x + 3, h * 0.2], [x + 3, -h * 0.2], [[x - len * 0.35, h * 0.62], [x - len * 0.92, h * 1.02], [x - len, h * 0.86], [x - len * 0.66, 0], [x - len, -h * 0.86], [x - len * 0.92, -h * 1.02], [x - len * 0.35, -h * 0.62]], ribs, C, { bend: sw });
+const back = (x0, y0, x1, y1, h, C, sw, ribs = 6) => { const l = x0 - x1; return ray([x0, y0], [x1, y1], [[x0 - l * 0.02, y0 + h * 0.3], [x0 - l * 0.22, y0 + h * 0.95], [x0 - l * 0.6, y0 + h * 0.98], [x1 - l * 0.24, y1 + h * 0.72], [x1 - l * 0.2, y1 + h * 0.2]], ribs, C, { bend: sw }); };
 const swim = (L, len, amp) => (x) => { const u = clamp((L - x) / len, 0, 1.3); return [0, 0, amp * u * u, x * 0.05]; };
 
 /* ---------- mắt ---------- */
 // spec: [x, y, z, r, hướng?]; hai bên = true thì soi gương qua z
-function eyeParts(spec, mood) {
+function eyeParts(spec, mood, iris = '#35b04a') {
   const out = [];
   for (const [x, y, z, r, dir, one] of spec) for (const m of one ? [1] : [1, -1]) {
     const d = new V3(...(dir || [0.42, 0.08, 0.9])).normalize(); d.z *= m; const p = new V3(x, y, z * m), q = new T.Quaternion().setFromUnitVectors(new V3(0, 0, 1), d), e = new T.Euler().setFromQuaternion(q), rot = [e.x, e.y, e.z];
     const at = (dx, dy, dz) => new V3(dx, dy, dz).applyQuaternion(q).add(p).toArray();
     if (mood === 'happy') { out.push(part(new T.TorusGeometry(r * 0.72, r * 0.2, 8, 16, PI), '#35151a', { at: at(0, -r * 0.25, r * 0.5), rot })); continue; }
-    const pr = mood === 'scared' ? 0.36 : 0.66, sad = mood === 'sad' || mood === 'hungry';
-    out.push(part(ball(r, 22), '#ffffff', { at: p.toArray() }), part(ball(r * pr, 18), '#1d0f1c', { at: at(0, sad ? -r * 0.1 : 0, r * (1.04 - pr * 0.42)), rot, s: [1, 1, 0.45] }), part(ball(r * 0.2, 10), '#ffffff', { at: at(-r * 0.2 * m, r * 0.26, r * 1.04), glow: 1 }), part(ball(r * 0.1, 8), '#ffffff', { at: at(r * 0.22 * m, -r * 0.2, r * 1.04), glow: 0.8 }));
+    const sad = mood === 'sad' || mood === 'hungry', pr = mood === 'scared' ? 0.24 : 0.42, ir = mood === 'scared' ? 0.42 : 0.7, dy = sad ? -r * 0.12 : 0, fx = one ? 0 : r * 0.1;
+    out.push(part(ball(r * 1.08, 20), '#4a1c22', { at: at(0, 0, -r * 0.16), rot, s: [1, 1, 0.9] }), part(ball(r, 24), ramp(p.y - r, p.y + r * 0.7, '#ffffff', '#ffffff', '#cfdcf2'), { at: p.toArray() }),
+      part(ball(r * ir, 22), (X, Y) => tmp.copy(col(iris)).lerp(col('#0c2417'), smooth(p.y - r * 0.5, p.y + r * 0.75, Y) * 0.85), { at: at(fx, dy, r * (1.02 - ir * 0.4)), rot, s: [1, 1, 0.42] }), part(ball(r * pr, 16), '#0d070d', { at: at(fx, dy, r * (1.1 - pr * 0.3)), rot, s: [1, 1, 0.42] }),
+      part(ball(r * 0.21, 12), '#ffffff', { at: at(-r * 0.2 * m + fx, r * 0.3 + dy, r * 1.05), glow: 1 }), part(ball(r * 0.1, 8), '#ffffff', { at: at(r * 0.24 * m + fx, -r * 0.24 + dy, r * 1.07), glow: 0.8 }));
     const tilt = mood === 'angry' ? -0.42 : sad ? 0.4 : 0;
     if (tilt) { const k = new T.Quaternion().setFromAxisAngle(new V3(0, 0, 1), tilt * m), b = new T.Euler().setFromQuaternion(q.clone().multiply(k)); out.push(part(ball(r, 12), '#35151a', { at: at(0, r * (mood === 'angry' ? 0.78 : 1.02), r * 0.72), rot: [b.x, b.y, b.z], s: [1.05, 0.2, 0.36] })); }
   }
@@ -100,60 +125,60 @@ const teeth = (rows, y, r, len, up = 0) => rows.flatMap(([x, w, h]) => (w ? [1, 
 const nose = (x, y, z) => part(new T.TorusGeometry(4, 0.8, 6, 12, 2), '#5a1c22', { at: [x, y, z], rot: [0, 0.5, PI + 0.5] });
 
 /* ---------- cá ---------- */
-const KOI3 = [['#ff6a12', '#ffa52e', '#fff1cf', '#fff6e6'], ['#ee3420', '#ff6a48', '#ffeadd', '#ffffff'], ['#ffb50f', '#ffd34a', '#fff8d8', '#f0541e'], ['#f4487a', '#ff86a6', '#ffeaf0', '#ffffff']];
-const pect = (c, x, y, z, k = 1) => [1, -1].map((m) => part(fin((s) => { s.moveTo(3, -4); s.quadraticCurveTo(-13, -8, -17, 4); s.quadraticCurveTo(-7, 12, 3, 4); }, 0.8), c, { at: [x, y, z * m], rot: [m * 0.35, m * 0.75, -0.25], s: k, bend: (a) => [0, clamp((x - a) / 14, 0, 1.2) * 3, clamp((x - a) / 14, 0, 1.2) * 3 * m, m] }));
+const KOI3 = [['#ff8a00', '#ffc21a', '#fff0a0', '#ff6a00', RED], ['#e8281c', '#ff5a3a', '#ffe9d4', '#ffffff', ['#d97a00', '#ffd23e', '#a04a00']], ['#ffa800', '#ffdc3c', '#fffbd0', '#f04a14', ['#c23a00', '#ff8a2a', '#7a1c00']], ['#e8307e', '#ff78a8', '#ffe6f0', '#ffffff', ['#6a28b8', '#b06aff', '#3a1078']]];
+const pect = (C, x, y, z, k = 1) => [1, -1].map((m) => ray([4, 3.5], [1, -4], [[-5, 6], [-17, 5], [-20, -3], [-15, -11], [-4, -9]], 5, Array.isArray(C) ? C : [C, new T.Color(C).lerp(new T.Color('#fff'), 0.25).getStyle(), new T.Color(C).multiplyScalar(0.55).getStyle()], { th: 1.1, at: [x, y, z * m], rot: [m * 0.35, m * 0.75, 0.2], s: k, bend: (a) => [0, clamp((x - a) / 14, 0, 1.2) * 3, clamp((x - a) / 14, 0, 1.2) * 3 * m, m] }));
+// miệng cười: hai môi dày ôm quanh mõm
+const lips = (x, y, w, c, c2, k = 1) => [part(tube([[x - 9 * k, y + 3 * k, w], [x - 2 * k, y - 0.6 * k, w * 0.8], [x + 2.4 * k, y, 0], [x - 2 * k, y - 0.6 * k, -w * 0.8], [x - 9 * k, y + 3 * k, -w]], (t) => (1.5 + Math.sin(t * PI) * 1.1) * k, 26, 9), c), part(tube([[x - 8.5 * k, y + 1 * k, w * 0.96], [x - 3 * k, y - 4.4 * k, w * 0.72], [x + 0.6 * k, y - 4.6 * k, 0], [x - 3 * k, y - 4.4 * k, -w * 0.72], [x - 8.5 * k, y + 1 * k, -w * 0.96]], (t) => (1.2 + Math.sin(t * PI) * 1.4) * k, 26, 9), c2)];
 function carp(stage, v) {
-  const drg = stage === 3, [a, b, belly, patch] = drg ? ['#ff9500', '#ffc928', '#fff3bf', '#e5301c'] : KOI3[v % 4], fc = drg ? ramp(-20, 30, '#ffb52e', '#f0401f') : ramp(-22, 34, b, a);
-  const sw = swim(16, 46, 8), k = drg ? 1.25 : 1, tl = drg ? 1.3 : 1;
-  const body = loft([[-29, 4.5], [-18, 11], [-4, 19.5], [8, 21], [22, 16], [31, 7], [34, 0]], [[-29, 4.5], [-18, 10], [-4, 18.5], [8, 20], [22, 15], [31, 7], [34, 0]], [[-29, 2.4], [-18, 7], [-4, 14.5], [10, 17], [23, 13.5], [31, 6.5], [34, 0]]);
-  const spots = [[-2, 13, 11], [-22, 4, 8], [18, 15, 7]], paint = ramp(-19, 17, belly, belly, b, a);
-  const skin = (x, y, z) => { const c = paint(x, y); if (stage >= 2 || v === 1) for (const [sx, sy, sr] of spots) { const d = Math.hypot(x - sx, y - sy + (z > 0 ? 0 : 3)); c.lerp(col(patch), 1 - smooth(sr - 2, sr + 1.5, d)); } return c; };
-  const P = [part(body, skin, { bend: sw, uv: 1 }),
-    part(fin((s) => { s.moveTo(4, -5); s.bezierCurveTo(-8 * tl, -12, -16 * tl, -24 * tl, -29 * tl, -21 * tl); s.bezierCurveTo(-22 * tl, -9, -20 * tl, -3, -18 * tl, 0); s.bezierCurveTo(-20 * tl, 4, -22 * tl, 11, -29 * tl, 20 * tl); s.bezierCurveTo(-16 * tl, 24 * tl, -8 * tl, 12, 4, 5); }), fc, { at: [-29, 0, 0], bend: sw }),
-    pect(fc, 7, -5, 14, k), [1, -1].map((m) => part(fin((s) => { s.moveTo(3, 0); s.quadraticCurveTo(-3, 14, -14, 13); s.quadraticCurveTo(-10, 4, -8, -2); }, 0.8), fc, { at: [-6, -14, 6 * m], rot: [m * -0.4, 0, 0], bend: sw })), blush(15, -6, 14.5)];
+  const drg = stage === 3, [a, b, belly, patch, F] = drg ? ['#ff8400', '#ffc21a', '#fff3b0', '#f03a14', RED] : KOI3[v % 4], sw = swim(14, 46, 9), k = drg ? 1.3 : 1.05, tl = drg ? 1.35 : 1;
+  const body = loft([[-29, 5], [-19, 13], [-5, 23], [9, 25.5], [22, 21], [31, 12], [36, 0]], [[-29, 5], [-19, 12], [-5, 22], [9, 24], [22, 18], [31, 10], [36, 0]], [[-29, 3], [-19, 9], [-5, 18], [10, 21], [23, 17.5], [31, 10], [36, 0]]);
+  const spots = [[-3, 15, 12], [-22, 4, 8], [16, 19, 8]], paint = ramp(-22, 22, belly, b, b, a, a);
+  const skin = (x, y, z) => { const c = paint(x, y); if (v === 1 || (stage >= 2 && v !== 0)) for (const [sx, sy, sr] of spots) { const d = Math.hypot(x - sx, y - sy + (z > 0 ? 0 : 3)); c.lerp(col(patch), (1 - smooth(sr - 2, sr + 1.5, d)) * 0.9); } return c.lerp(col(belly), (1 - smooth(4, 11, Math.hypot(x - 29, y + 3))) * 0.4); };
+  const P = [part(body, skin, { bend: sw, uv: 1 }), tail(-28, 25 * tl, 33 * tl, F, sw), pect(F, 5, -8, 18.5, k),
+    [1, -1].map((m) => ray([0, -20], [-9, -17], [[-4, -30], [-14, -35], [-20, -29], [-18, -20]], 4, F, { at: [0, 0, 5 * m], rot: [m * -0.22, 0, 0], bend: sw })), blush(13, -7, 18.4, 4.4), lips(35, -5, 9.5, a, b)];
   if (drg) {
-    for (let i = 0; i < 9; i++) P.push(part(cone(5.2 - i * 0.28, 17 - i, 8), ramp(18, 38, '#ff7a1f', '#ffd23e'), { at: [16 - i * 5.2, 22 - i * i * 0.17, 0], rot: [0, 0, 0.7], s: [1, 1, 0.55], bend: sw }));
+    for (let i = 0; i < 9; i++) P.push(part(cone(5.6 - i * 0.28, 19 - i, 8), ramp(20, 44, '#d9143c', '#ff8a3c'), { at: [16 - i * 5.2, 27 - i * i * 0.24, 0], rot: [0, 0, 0.7], s: [1, 1, 0.55], bend: sw }));
     for (const m of [1, -1]) {
-      P.push(part(tube([[12, 15, 6 * m], [6, 26, 9 * m], [-4, 33, 13 * m], [-9, 41, 13 * m]], (t) => 3 * (1 - t * 0.8)), '#fff0d0', {}), part(tube([[2, 29, 10.5 * m], [3, 36, 13 * m], [0, 42, 15 * m]], (t) => 2 * (1 - t * 0.8), 10), '#fff0d0', {}));
-      P.push(part(tube([[31, -3, 5 * m], [42, -7, 10 * m], [40, -20, 14 * m], [28, -28, 16 * m]], (t) => 1.5 * (1 - t * 0.6)), '#e5301c', { bend: (x, y) => [clamp(-y / 9, 0, 3), 0, clamp(-y / 9, 0, 3), y * 0.1] }));
+      P.push(part(tube([[12, 19, 7 * m], [6, 31, 10 * m], [-4, 38, 14 * m], [-9, 47, 14 * m]], (t) => 3.2 * (1 - t * 0.8)), '#fff0d0', {}), part(tube([[2, 34, 11.5 * m], [3, 41, 14 * m], [0, 48, 16 * m]], (t) => 2.1 * (1 - t * 0.8), 10), '#fff0d0', {}));
+      P.push(part(tube([[33, -4, 6 * m], [44, -8, 11 * m], [42, -21, 15 * m], [30, -29, 17 * m]], (t) => 1.6 * (1 - t * 0.6)), '#d9143c', { bend: (x, y) => [clamp(-y / 9, 0, 3), 0, clamp(-y / 9, 0, 3), y * 0.1] }));
     }
-  } else P.push(part(fin((s) => { s.moveTo(14, -17); s.bezierCurveTo(6, -36, -10, -35, -21, -25); s.bezierCurveTo(-18, -18, -17, -14, -16, -8); }), fc, { bend: sw }));
-  return { parts: P, eyes: [[20, 5, 11.5, stage === 0 ? 9.5 : 7.8]], mouth: [32.5, -4, 0, 3, 3.4, 4], scales: true, scale: [0.56, 0.8, 1.04, 1.22][stage] };
+  } else P.push(back(13, 23, -20, 11, 19, F, sw));
+  return { parts: P, eyes: [[19, 7, 12.5, stage === 0 ? 12 : 10.4]], iris: drg ? '#ff9a1a' : ['#2fae4c', '#2f8fe0', '#b0701c', '#8a4be0'][v % 4], mouth: [34, -7, 0, 3.4, 4.4, 6.5], scales: true, scale: [0.54, 0.76, 0.98, 1.12][stage] };
 }
 const FISH3 = {
   noc() {
-    const P = [part(ball(25, 32), ramp(-20, 18, '#fffbe6', '#c9f2d8', '#5fd0b4', '#1fa392'), { s: [1, 0.93, 0.95] })];
+    const P = [part(ball(25, 32), ramp(-20, 18, '#fffbe0', '#b8f5d0', '#2fd0b0', '#068a8c'), { s: [1, 0.93, 0.95] })];
     for (let i = 0; i < 54; i++) { const y = 1 - (i + 0.5) / 27, q = i * 2.39996, r = Math.sqrt(1 - y * y), d = new V3(Math.cos(q) * r, y, Math.sin(q) * r); if (d.x > 0.62) continue; const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d)); P.push(part(cone(2.1, 8, 6), '#fff4d0', { at: [d.x * 26, d.y * 24.5, d.z * 25], rot: [e.x, e.y, e.z] })); }
     for (const [x, y, z] of [[-8, 17, 14], [-16, 9, 15], [0, 21, 8], [-19, 3, 14]]) for (const m of [1, -1]) P.push(part(ball(3.4, 10), '#14766e', { at: [x, y, z * m], s: [1, 1, 0.8] }));
-    P.push(part(fin((s) => { s.moveTo(3, -4); s.bezierCurveTo(-6, -8, -12, -14, -20, -12); s.quadraticCurveTo(-14, 0, -20, 12); s.bezierCurveTo(-12, 14, -6, 8, 3, 4); }), '#1fa392', { at: [-23, 0, 0], bend: swim(-18, 26, 7) }), pect('#2fb8a4', 2, -6, 22, 0.9), blush(16, -8, 17, 4.4));
-    P.push(part(fin((s) => { s.moveTo(4, 0); s.quadraticCurveTo(-4, -13, -13, -9); s.lineTo(-8, 1); }), '#1fa392', { at: [-6, 21, 0] }));
-    return { parts: P, eyes: [[13, 7, 16, 9]], mouth: [24.5, -3, 0, 3, 3.2, 4.4], lips: '#ff9d8a' };
+    P.push(tail(-22, 16, 24, ['#e07a00', '#ffc83c', '#a04a00'], swim(-18, 26, 7), 5), pect(['#e07a00', '#ffc83c', '#a04a00'], 2, -6, 22, 1), blush(16, -8, 17, 4.4));
+    P.push(back(2, 22, -13, 18, 13, ['#e07a00', '#ffc83c', '#a04a00'], undefined, 4));
+    return { parts: P, eyes: [[12, 8, 15.5, 11]], iris: '#e08a14', mouth: [24.5, -4, 0, 3, 3.2, 4.4], lips: '#ff9d8a' };
   },
   mu() {
-    const sw = swim(20, 60, 9), top = ramp(-22, 22, '#f2f5ff', '#8fb0ff', '#3f63d8', '#2a3fa8'), dots = [[-4, 14], [-16, 9], [-26, 2], [-10, 2], [6, 18], [-20, -5], [-1, -5], [12, 9], [-34, 0]];
+    const sw = swim(20, 60, 9), top = ramp(-22, 22, '#eaf2ff', '#6fa0ff', '#2550e0', '#18289a'), dots = [[-4, 14], [-16, 9], [-26, 2], [-10, 2], [6, 18], [-20, -5], [-1, -5], [12, 9], [-34, 0]];
     const P = [part(loft([[-38, 6], [-24, 14], [-4, 23], [14, 23], [30, 14], [39, 4], [41, 0]], [[-38, 6], [-24, 12], [-4, 21], [14, 22], [30, 17], [39, 8], [41, 0]], [[-38, 3], [-24, 9], [-4, 17], [14, 20], [30, 16], [39, 7], [41, 0]]), (x, y) => { const c = top(x, y); for (const [a, b] of dots) c.lerp(col('#ffe27a'), 1 - smooth(2.2, 3.8, Math.hypot(x - a, y - b))); return c; }, { bend: sw, uv: 1 }),
-      part(fin((s) => { s.moveTo(4, -6); s.bezierCurveTo(-8, -12, -14, -22, -25, -19); s.quadraticCurveTo(-18, 0, -25, 19); s.bezierCurveTo(-14, 22, -8, 12, 4, 6); }), ramp(-20, 20, '#2f4fc0', '#ffc233', '#2f4fc0'), { at: [-38, 0, 0], bend: sw }), pect('#ffc233', 6, -8, 17, 1.2), blush(20, -4, 18, 3.6)];
+      tail(-37, 24, 30, ['#d97a00', '#ffd23e', '#9a4a00'], sw), pect(['#d97a00', '#ffd23e', '#9a4a00'], 6, -8, 20, 1.35), lips(40, -4.5, 13, '#3f63d8', '#8fb0ff', 1.3), blush(20, -4, 18, 3.6)];
     for (let i = 0; i < 8; i++) P.push(part(cone(5, 17 - i * 0.7, 8), '#ffc233', { at: [16 - i * 6.2, 26 - i * i * 0.22, 0], rot: [0, 0, 0.5], s: [1, 1, 0.45], bend: sw }));
     P.push(teeth([[25, 18, 17], [30, 16, 15], [35, 11.5, 11]], -5, 2.2, 6.5));
-    return { parts: P, eyes: [[23, 11, 14, 8]], mouth: [33, -7.5, 0, 8, 5, 15], scales: true, scale: 1.25 };
+    return { parts: P, iris: '#ffb01c', eyes: [[22, 11, 14.5, 10]], mouth: [33, -7.5, 0, 8, 5, 15], scales: true, scale: 1.25 };
   },
   me() {
-    const sw = swim(14, 48, 9), P = [part(loft([[-31, 5], [-18, 14], [-4, 23], [10, 24], [23, 17], [31, 8], [34, 0]], [[-31, 5], [-18, 17], [-2, 29], [10, 29], [23, 18], [31, 7], [34, 0]], [[-31, 3], [-18, 11], [-2, 22], [10, 23], [23, 16], [31, 7], [34, 0]]), ramp(-28, 20, '#fff2f8', '#ffd3e6', '#ff8fc0', '#ea4f98'), { bend: sw, uv: 1 }),
-      part(fin((s) => { s.moveTo(4, -5); s.bezierCurveTo(-10, -14, -18, -30, -36, -26); s.quadraticCurveTo(-24, 0, -36, 26); s.bezierCurveTo(-18, 30, -10, 14, 4, 5); }), ramp(-26, 26, '#ffd3e6', '#ff8fc0', '#ffd3e6'), { at: [-31, 0, 0], bend: sw }),
-      part(fin((s) => { s.moveTo(14, -20); s.bezierCurveTo(6, -42, -14, -42, -25, -27); s.lineTo(-17, -10); }), ramp(18, 40, '#ff8fc0', '#ffd3e6'), { bend: sw }), pect('#ffc1dd', 5, -7, 21), blush(17, -7, 18.5, 4.6)];
+    const sw = swim(14, 48, 9), P = [part(loft([[-31, 5], [-18, 14], [-4, 23], [10, 24], [23, 17], [31, 8], [34, 0]], [[-31, 5], [-18, 17], [-2, 29], [10, 29], [23, 18], [31, 7], [34, 0]], [[-31, 3], [-18, 11], [-2, 22], [10, 23], [23, 16], [31, 7], [34, 0]]), ramp(-28, 20, '#fff0f6', '#ffb0d2', '#ff5fa6', '#e0247e'), { bend: sw, uv: 1 }),
+      tail(-30, 31, 40, ['#8a1f9c', '#f07ae0', '#560a6a'], sw),
+      back(12, 26, -20, 14, 20, ['#8a1f9c', '#f07ae0', '#560a6a'], sw), pect(['#8a1f9c', '#f07ae0', '#560a6a'], 5, -8, 23, 1.1), lips(34, -5, 8, '#ff2f62', '#ff5a7c'), blush(17, -7, 18.5, 4.6)];
     for (const m of [1, -1]) P.push(part(ball(8, 14), '#ff2f62', { at: [12, 25, 8 * m], rot: [m * 0.5, 0, 0], s: [0.55, 0.8, 1.05] }));
     P.push(part(ball(4, 12), '#ff7a9c', { at: [12, 25, 0] }));
     for (const m of [1, -1]) for (const [a, b] of [[4, 0.5], [-0.5, -0.5]]) P.push(part(ball(3.4, 10), '#ff5a92', { at: [2 + a, -13, 21.6 * m], rot: [0, 0, b], s: [0.8, 1.4, 0.4] }));
-    return { parts: P, eyes: [[19, 6, 14.5, 8.6]], mouth: [32.5, -4, 0, 3, 3.2, 4], scales: true };
+    return { parts: P, iris: '#8a3fe0', eyes: [[18, 7, 14.5, 11]], mouth: [32.5, -4, 0, 3, 3.2, 4], scales: true };
   },
   kiem() {
     const sw = swim(20, 64, 10);
-    return { parts: [part(loft([[-39, 3], [-22, 9], [0, 15], [18, 14], [32, 8], [42, 3], [46, 0]], [[-39, 3], [-22, 8], [0, 14], [18, 13], [32, 8], [42, 3], [46, 0]], [[-39, 2], [-22, 6], [0, 11], [18, 11.5], [32, 7.5], [42, 3], [46, 0]]), ramp(-13, 13, '#f4fbff', '#bfe0fa', '#3f86dc', '#1f3f98'), { bend: sw }),
+    return { parts: [part(loft([[-39, 3], [-22, 9], [0, 15], [18, 14], [32, 8], [42, 3], [46, 0]], [[-39, 3], [-22, 8], [0, 14], [18, 13], [32, 8], [42, 3], [46, 0]], [[-39, 2], [-22, 6], [0, 11], [18, 11.5], [32, 7.5], [42, 3], [46, 0]]), ramp(-13, 13, '#f4fbff', '#a8d8ff', '#1f7af0', '#1238a8'), { bend: sw }),
       part(cone(3.6, 48, 12), '#eef6ff', { at: [62, 1, 0], rot: [0, 0, -PI / 2], glow: 0.15 }),
-      part(fin((s) => { s.moveTo(3, -4); s.bezierCurveTo(-6, -14, -12, -28, -26, -30); s.quadraticCurveTo(-14, 0, -26, 30); s.bezierCurveTo(-12, 28, -6, 14, 3, 4); }), '#1f3f98', { at: [-39, 0, 0], bend: sw }),
-      part(fin((s) => { s.moveTo(20, -11); s.quadraticCurveTo(12, -46, -8, -48); s.quadraticCurveTo(-5, -24, -20, -8); }), ramp(8, 48, '#2f5fc0', '#1f3f98'), { bend: sw }), pect('#2f5fc0', 8, -7, 10),
+      tail(-38, 31, 30, ['#12309a', '#4a8cff', '#0a1a60'], sw),
+      back(20, 12, -20, 7, 34, ['#12309a', '#4a8cff', '#0a1a60'], sw, 8), pect(['#12309a', '#4a8cff', '#0a1a60'], 8, -7, 11.5, 1.1),
       part(new T.TorusGeometry(10.2, 2.1, 8, 28), '#ff3a2c', { at: [24, 1.5, 0], rot: [0, PI / 2, 0], s: [1, 1.12, 1] }), part(fin((s) => { s.moveTo(0, -3); s.quadraticCurveTo(-10, -8, -20, -2); s.quadraticCurveTo(-12, 2, 0, 3); }, 0.8), '#ff3a2c', { at: [15, 11, 4], rot: [0, 0.3, -0.3], bend: (x) => [0, 0, clamp((14 - x) / 6, 0, 3), x * 0.2] })],
-      eyes: [[30, 4, 7.4, 5.8]], mouth: [39, -4, 0, 4, 2, 3] };
+      iris: '#e8421c', eyes: [[29, 4.5, 8, 7.2]], mouth: [39, -4, 0, 4, 2, 3] };
   },
   duoi() {
     const wing = new T.PlaneGeometry(2, 2, 26, 34), P = wing.attributes.position;
@@ -186,19 +211,19 @@ const FOE3 = {
     return { parts: P, eyes: [[-13, 0, 24, 11.5, [-0.1, 0, 1], 1], [14, 0, 24, 11.5, [0.1, 0, 1], 1]], mouth: [1, -20, 25, 9, 6, 5], front: 0.45, dy: 4 };
   },
   map() {
-    const sw = swim(20, 100, 15), P = [part(loft([[-66, 7], [-44, 16], [-14, 28], [18, 32], [46, 25], [66, 12], [76, 0]], [[-66, 7], [-44, 13], [-14, 28], [18, 31], [42, 24], [60, 9], [76, 0]], [[-66, 3], [-44, 11], [-14, 24], [18, 28], [46, 23], [66, 12], [76, 0]], 44, 32), ramp(-24, 22, '#f7fbfd', '#e3eef3', '#6f96ad', '#46697f'), { bend: sw }),
-      part(fin((s) => { s.moveTo(6, -5); s.bezierCurveTo(-8, -20, -18, -42, -36, -46); s.quadraticCurveTo(-22, -10, -18, 0); s.quadraticCurveTo(-20, 14, -30, 30); s.bezierCurveTo(-14, 26, -6, 14, 6, 5); }, 3, 2), '#46697f', { at: [-66, 0, 0], bend: sw }),
-      part(fin((s) => { s.moveTo(18, -24); s.quadraticCurveTo(0, -62, -26, -64); s.quadraticCurveTo(-16, -38, -22, -18); }, 3, 2.4), '#46697f', { bend: sw }),
-      [1, -1].map((m) => part(fin((s) => { s.moveTo(12, 0); s.quadraticCurveTo(-4, 20, -26, 34); s.quadraticCurveTo(-22, 12, -12, -4); }, 3, 2), '#5b7f95', { at: [10, -14, 24 * m], rot: [m * -0.7, 0, 0] }))];
+    const sw = swim(20, 100, 15), P = [part(loft([[-66, 7], [-44, 16], [-14, 28], [18, 32], [46, 25], [66, 12], [76, 0]], [[-66, 7], [-44, 13], [-14, 28], [18, 31], [42, 24], [60, 9], [76, 0]], [[-66, 3], [-44, 11], [-14, 24], [18, 28], [46, 23], [66, 12], [76, 0]], 44, 32), ramp(-24, 22, '#ffffff', '#dcecf6', '#3f86b4', '#1c4a78'), { bend: sw }),
+      part(fin((s) => { s.moveTo(6, -5); s.bezierCurveTo(-8, -20, -18, -42, -36, -46); s.quadraticCurveTo(-22, -10, -18, 0); s.quadraticCurveTo(-20, 14, -30, 30); s.bezierCurveTo(-14, 26, -6, 14, 6, 5); }, 3, 2), '#1c4a78', { at: [-66, 0, 0], bend: sw }),
+      part(fin((s) => { s.moveTo(18, -24); s.quadraticCurveTo(0, -62, -26, -64); s.quadraticCurveTo(-16, -38, -22, -18); }, 3, 2.4), '#1c4a78', { bend: sw }),
+      [1, -1].map((m) => part(fin((s) => { s.moveTo(12, 0); s.quadraticCurveTo(-4, 20, -26, 34); s.quadraticCurveTo(-22, 12, -12, -4); }, 3, 2), '#2a6694', { at: [10, -14, 24 * m], rot: [m * -0.7, 0, 0] }))];
     P.push(teeth([[40, 24, 26], [47, 22.5, 22], [54, 19, 16], [61, 15, 11.5], [67, 11, 8]], -4.5, 3.2, 10).filter((_, i) => i !== 4)); // răng sún: thiếu một chiếc
     for (const m of [1, -1]) { for (const x of [6, -1, -8]) P.push(part(tube([[x, 6, 27.5 * m], [x - 4, -2, 28 * m], [x, -10, 26 * m]], 1.1, 8, 6), '#2f4a5c', {})); }
     P.push(part(box(24, 9, 3, 1.4), '#ffd9a8', { at: [-26, 9, 21], rot: [-0.3, 0.12, 0.5], bend: sw }), part(box(8, 7, 3.4, 1), '#e8a868', { at: [-26, 9, 21.4], rot: [-0.3, 0.12, 0.5], bend: sw }));
-    return { parts: P, eyes: [[43, 12, 17.5, 9]], mouth: [52, -8.5, 0, 19, 9, 21.5] };
+    return { parts: P, iris: '#e8421c', eyes: [[43, 13, 17.5, 11]], mouth: [52, -8.5, 0, 19, 9, 21.5] };
   },
   luon() {
     const sw = (x) => { const u = clamp((46 - x) / 130, 0, 1); return [0, u * 18, u * 10, x * 0.055]; }, P = [part(loft([[-104, 3], [-70, 11], [-20, 15], [30, 16], [52, 19], [72, 13], [84, 0]], [[-104, 3], [-70, 10], [-20, 14], [30, 15], [52, 17], [72, 12], [84, 0]], [[-104, 2], [-70, 9], [-20, 13], [30, 14], [52, 16], [72, 13], [84, 0]], 60, 22), (x, y) => { const c = ramp(-14, 12, '#e6fbc8', '#5fd096', '#1f8a62')(x, y); return x < 36 && Math.sin(x * 0.42) > 0.72 ? c.lerp(col('#d8ff6a'), 0.8) : c; }, { bend: sw })];
     P.push(part(fin((s) => { s.moveTo(30, -12); s.quadraticCurveTo(-20, -34, -106, -8); s.lineTo(-104, 0); s.lineTo(-60, -6); s.lineTo(30, -8); }, 1.5, 1.5), '#ffc92e', { bend: sw }));
-    return { parts: P, eyes: [[60, 9, 12, 8]], mouth: [72, -4, 0, 11, 5, 12], fangs: 1 };
+    return { parts: P, iris: '#ffb01c', eyes: [[60, 10, 12, 9.4]], mouth: [72, -4, 0, 11, 5, 12], fangs: 1 };
   },
   bachtuoc() {
     const P = [part(ball(46, 36), ramp(-40, 60, '#ffb4ac', '#f4617a', '#c9254a'), { at: [0, 24, 0], s: [1.08, 1.18, 1] })];
@@ -207,12 +232,12 @@ const FOE3 = {
     return { parts: P, eyes: [[-18, 14, 40, 14, [-0.1, 0, 1], 1], [20, 14, 40, 14, [0.1, 0, 1], 1]], mouth: [1, -11, 41, 15, 8, 6], front: 0.4, fangs: 2 };
   },
   longden() {
-    const sw = swim(0, 70, 12), P = [part(loft([[-52, 7], [-36, 24], [-8, 42], [22, 42], [46, 28], [60, 8], [63, 0]], [[-52, 7], [-36, 20], [-8, 40], [22, 42], [46, 28], [60, 10], [63, 0]], [[-52, 4], [-36, 16], [-8, 32], [22, 36], [46, 27], [60, 10], [63, 0]], 40, 32), ramp(-40, 36, '#c3afee', '#8f74d4', '#5a40a0', '#38276e'), { bend: sw }),
-      part(fin((s) => { s.moveTo(4, -7); s.bezierCurveTo(-10, -16, -16, -30, -32, -28); s.quadraticCurveTo(-20, 0, -32, 28); s.bezierCurveTo(-16, 30, -10, 16, 4, 7); }, 2, 2), '#5a40a0', { at: [-52, 0, 0], bend: sw }), pect('#7a60c4', -4, -12, 32, 1.7),
+    const sw = swim(0, 70, 12), P = [part(loft([[-52, 7], [-36, 24], [-8, 42], [22, 42], [46, 28], [60, 8], [63, 0]], [[-52, 7], [-36, 20], [-8, 40], [22, 42], [46, 28], [60, 10], [63, 0]], [[-52, 4], [-36, 16], [-8, 32], [22, 36], [46, 27], [60, 10], [63, 0]], 40, 32), ramp(-40, 36, '#c8a4ff', '#8a54ea', '#5226b0', '#2c1270'), { bend: sw }),
+      part(fin((s) => { s.moveTo(4, -7); s.bezierCurveTo(-10, -16, -16, -30, -32, -28); s.quadraticCurveTo(-20, 0, -32, 28); s.bezierCurveTo(-16, 30, -10, 16, 4, 7); }, 2, 2), '#5a40a0', { at: [-52, 0, 0], bend: sw }), pect('#7a48e0', -4, -12, 32, 1.9),
       part(tube([[18, 40, 0], [24, 72, 0], [52, 86, 0], [76, 74, 0], [79, 60, 0]], (t) => 3.4 * (1 - t * 0.5)), '#8f74d4', {}), part(ball(12, 20), '#fff7a0', { at: [79, 54, 0], glow: 2.4 })];
     for (let i = 0; i < 6; i++) P.push(part(cone(6, 20 - i, 8), '#7a60c4', { at: [6 - i * 9, 46 - i * i * 0.9, 0], rot: [0, 0, 0.5], s: [1, 1, 0.4], bend: sw }));
     P.push(teeth([[22, 36, 42], [30, 34, 37], [38, 31, 32], [46, 27, 28], [53, 19, 19], [59, 11.5, 11.5]], -6, 3.4, 14), teeth([[26, 34.5, 39], [34, 32.5, 34], [42, 29, 30], [49, 23.5, 24]], -23, 3.2, 12, 1));
-    return { parts: P, eyes: [[30, 20, 26, 12]], mouth: [38, -14, 0, 23, 13, 31] };
+    return { parts: P, iris: '#ffd21c', eyes: [[30, 21, 26, 14]], mouth: [38, -14, 0, 23, 13, 31] };
   },
   suadoc() {
     const g = new T.SphereGeometry(48, 40, 18, 0, TAU, 0, PI * 0.56), P = [part(g, ramp(-6, 48, '#eaffb0', '#a4ea58', '#3f9e3a'), { at: [0, 0, 0], bend: (x, y) => [x * 0.05 * (1 - y / 60), 0, 0, 0] }), part(ball(44, 28), '#d8ff9a', { s: [1, 0.24, 1], at: [0, -3, 0] })];
@@ -229,7 +254,7 @@ const FOE3 = {
     for (const m of [1, -1]) { P.push(part(tube([[56, 22, 12 * m], [40, 42, 18 * m], [16, 52, 24 * m], [2, 68, 24 * m]], (t) => 6 * (1 - t * 0.8)), '#fff0cf', {}), part(tube([[34, 45, 20 * m], [34, 58, 24 * m], [26, 68, 28 * m]], (t) => 3.6 * (1 - t * 0.8), 10), '#fff0cf', {}));
       P.push(part(tube([[106, 2, 9 * m], [130, 4, 20 * m], [128, -20, 28 * m], [140, -34, 32 * m]], (t) => 2.6 * (1 - t * 0.6)), '#ff7a2f', { bend: (x) => { const u = clamp((x - 106) / 30, 0, 1.2); return [0, u * 9, u * 5, x * 0.06 + m]; } }), part(ball(2.6, 8), '#0f3a34', { at: [107, 9, 7 * m] })); }
     for (let i = 0; i < 9; i++) { const q = -1.1 + i * 0.275; P.push(part(cone(3.4, 13, 6), '#ffffff', { at: [102 - (1 - Math.cos(q)) * 34, -10, Math.sin(q) * 13], rot: [PI, 0, 0] })); }
-    return { parts: P, eyes: [[64, 19, 17, 10]], mouth: [80, -11, 0, 24, 7, 13], scales: true };
+    return { parts: P, iris: '#ff5a1c', eyes: [[64, 20, 17, 11.5]], mouth: [80, -11, 0, 24, 7, 13], scales: true };
   },
 };
 
@@ -308,9 +333,6 @@ const ITEM3 = {
 };
 
 /* ---------- đồ trang trí, rương ---------- */
-const roof4 = (w, h, c, at) => { // mái cong bốn góc
-  const g = new T.PlaneGeometry(2, 2, 24, 24), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getY(i), m = Math.max(Math.abs(x), Math.abs(z)), k = Math.abs(x * z); q.setXYZ(i, x * w, h * Math.pow(1 - m, 1.6) + k * k * h * 0.55 * Math.pow(m, 6), -z * w); } g.computeVertexNormals(); return part(g, c, { at });
-};
 export const PROP3 = {
   lau() { const P = []; for (const [x, z, r, h] of [[-27, 0, 12, 50], [27, 0, 12, 50], [0, -8, 17, 74]]) { P.push(part(cyl(r * 0.92, r, h, 24), ramp(0, h, '#d99a4c', '#ffe0a0'), { at: [x, h / 2, z] }), part(cone(r * 1.35, r * 2, 24), ramp(h, h + r * 2, '#e8402f', '#ff8a6c'), { at: [x, h + r, z] }), part(ball(2.6, 10), '#ffc928', { at: [x, h + r * 2 + 1, z] }), part(ball(5, 14), '#6b3a1c', { at: [x, h - 16, z + r * 0.93], s: [0.8, 1.3, 0.25] })); for (let i = 0; i < 8; i++) P.push(part(box(r * 0.42, 6, r * 0.3, 1), '#ffe0a0', { at: [x + Math.cos(i * TAU / 8) * r, h - 1, z + Math.sin(i * TAU / 8) * r], rot: [0, -i * TAU / 8 + PI / 2, 0] })); } P.push(part(box(54, 30, 14, 2), ramp(0, 30, '#d99a4c', '#f4cf8a'), { at: [0, 15, 4] }), part(cyl(9, 9, 3, 24), '#6b3a1c', { at: [0, 14, 11], rot: [PI / 2, 0, 0] }), part(box(18, 14, 3, 0.6), '#6b3a1c', { at: [0, 7, 11] })); return { parts: P, rough: 0.8 }; },
   trong() { const L = new T.LatheGeometry([[0, 0], [33, 0], [31, 8], [24, 26], [27, 32], [37, 42], [37, 52], [34, 55], [0, 55]].map((p) => new T.Vector2(...p)), 40), P = [part(L, ramp(0, 55, '#1f5a50', '#3f9a82', '#8fdcc0'), {})]; for (const r of [28, 20]) P.push(part(new T.TorusGeometry(r, 0.9, 6, 40), '#c4f4dc', { at: [0, 55.4, 0], rot: [PI / 2, 0, 0] })); for (let i = 0; i < 12; i++) { const a = i * TAU / 12; P.push(part(cone(3, 12, 4), '#ffd23e', { at: [Math.cos(a) * 8, 55.4, Math.sin(a) * 8], rot: [PI / 2, 0, -a - PI / 2 + PI], s: [1, 1, 0.2], glow: 0.2 })); } for (const a of [0.6, 2.5, 3.8, 5.6]) P.push(part(new T.TorusGeometry(6, 1.6, 8, 16), '#2b7a6a', { at: [Math.cos(a) * 34, 38, Math.sin(a) * 34], rot: [0, -a + PI / 2, 0] })); return { parts: P, rough: 0.35, metal: 0.55, pitch: 0.28 }; },
@@ -331,7 +353,7 @@ export function chestParts() {
   const gold = []; for (let i = 0; i < 22; i++) gold.push(part(ball(7, 12), i % 3 ? '#ffc21f' : '#ffe37a', { at: [-30 + (i * 37) % 60, 31 + (i % 4), -15 + (i * 23) % 30], glow: 0.6 }));
   return { base: { parts: base, rough: 0.5 }, lid: { parts: lid, rough: 0.5 }, gold: { parts: gold, rough: 0.3 }, lock: { parts: [part(new T.TorusGeometry(5, 1.7, 8, 18, PI), '#dfe7ee', { at: [0, 6, 0] }), part(box(14, 13, 6, 2), '#ff4a3c', {}), part(ball(2.4, 10), '#35151a', { at: [0, 0, 3] })], rough: 0.3 } };
 }
-export { part, ball, cone, cyl, box, tube, loft, fin, facet, ramp, roof4, col, eyeParts, T, V3 };
+export { part, ball, cone, cyl, box, tube, loft, fin, ray, facet, ramp, col, eyeParts, T, V3 };
 export function spec(key) { // 'chep,2,1', 'noc', 'foe:map', 'pet:cua', 'item:vang', 'prop:lau'
   const [a, b] = key.split(':');
   if (!b) { const [k, st, v] = a.split(','); return k === 'chep' ? carp(+st, +v) : FISH3[k](); }

@@ -92,7 +92,7 @@ function resize() {
   W = w / S; H = h / S;
   const bar = $('bar').hidden ? 40 : $('bar').offsetHeight + 6;
   floor = H - bar / S - 16;
-  top0 = ($('hud').hidden ? 20 : 66) / S;
+  top0 = ($('hud').hidden ? 20 : 74) / S;
   bg = front = null; sprites.clear(); spritePx = 0;
   if (view3) view3.resize();
   if (G) for (const o of [...G.fish, ...G.drops, ...G.pets, ...G.foes]) { o.x = clamp(o.x, 20, W - 20); o.y = Math.min(o.y, floor); }
