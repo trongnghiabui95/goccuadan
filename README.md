@@ -1,4 +1,13 @@
-# Nhà Hàng Vui Vãi (bản thử)
+# goccuadan: trang danh mục game
+
+Trang chủ `public/index.html` liệt kê các game. Mỗi game nằm trong thư mục riêng dưới `public/`:
+
+- `public/nha-hang-vui-vai/`: Nhà Hàng Vui Vãi
+- `public/nuoi-ca/`: Bể Cá Vui Vãi (sắp ra mắt)
+
+Thêm game mới: đặt game vào `public/<tên-game>/index.html`, rồi chép một khối `<li>` trong `public/index.html` và đổi tên, ảnh bìa, đường dẫn.
+
+## Nhà Hàng Vui Vãi (bản thử)
 
 Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu isometric hoạt hình có viền.
 
@@ -19,7 +28,7 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Cổng vào có vòm đỏ, bảng "Mời vào", đèn lồng; dây đèn nhiều màu dọc hàng rào và mép tường; bảng thực đơn đứng.
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
 
-Toàn bộ game nằm trong một file: `public/index.html` (Three.js tải từ CDN jsDelivr).
+Toàn bộ game nằm trong một file: `public/nha-hang-vui-vai/index.html` (Three.js tải từ CDN jsDelivr).
 
 ## Chạy trên máy
 
@@ -30,7 +39,7 @@ npm install
 npm start
 ```
 
-Mở http://localhost:3000. Cũng có thể mở thẳng file `public/index.html` bằng trình duyệt.
+Mở http://localhost:3000. Cũng có thể mở thẳng file `public/nha-hang-vui-vai/index.html` bằng trình duyệt.
 
 Chạy kiểm thử: `npm test`.
 
@@ -45,8 +54,8 @@ Cách khác: **New → Blueprint**, chọn repo, Render tự đọc file `render
 
 Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói Free ngủ sau 15 phút không có ai vào; người vào đầu tiên chờ khoảng 1 phút.
 
-Đường dẫn cũ `/quan-may-vui/` tự chuyển về trang chính. Quán đã lưu vẫn còn vì cùng tên miền.
+Đường dẫn cũ `/quan-may-vui/` tự chuyển về `/nha-hang-vui-vai/`. Quán đã lưu vẫn còn vì cùng tên miền.
 
 ## GitHub Pages (tuỳ chọn)
 
-Game là trang tĩnh nên cũng chạy được trên GitHub Pages: bật **Settings → Pages → Source: GitHub Actions**, rồi chạy tay workflow **Deploy GitHub Pages** trong tab Actions.
+Toàn bộ là trang tĩnh nên cũng chạy được trên GitHub Pages: bật **Settings → Pages → Source: GitHub Actions**, rồi chạy tay workflow **Deploy GitHub Pages** trong tab Actions.

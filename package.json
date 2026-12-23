@@ -1,7 +1,7 @@
 {
-  "name": "nha-hang-vui-vai",
+  "name": "goccuadan",
   "version": "0.1.0",
-  "description": "Nhà Hàng Vui Vãi - game quản lý nhà hàng 3D chơi trên trình duyệt (bản thử)",
+  "description": "Trang danh mục các game nhỏ chơi trên trình duyệt",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
