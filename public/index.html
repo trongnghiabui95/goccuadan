@@ -33,13 +33,7 @@ h2{margin:0;font-size:28px;font-weight:800;line-height:1.15}
 .foot{margin-top:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:48px}
 .play{background:var(--coral);color:#fff;font-weight:800;font-size:20px;line-height:1;padding:15px 24px 13px;border-radius:14px}
 .save,.soon{font-weight:700}
-@media(prefers-reduced-motion:no-preference){
- .swim{animation:swim 5s ease-in-out infinite alternate}.swim.b{animation-duration:7s;animation-direction:alternate-reverse}.swim.c{animation-duration:6s;animation-delay:-2s}
- .bub{animation:up 5s linear infinite}.bub.b{animation-delay:-2.5s}
-}
 @media(prefers-reduced-motion:reduce){a.game{transition:none}}
-@keyframes swim{from{transform:translate(-10px,4px)}to{transform:translate(12px,-6px)}}
-@keyframes up{from{transform:translateY(20px);opacity:1}80%{opacity:1}to{transform:translateY(-150px);opacity:0}}
 </style>
 </head>
 <body>
@@ -62,36 +56,14 @@ h2{margin:0;font-size:28px;font-weight:800;line-height:1.15}
 </div>
 </a></li>
 
-<li><div class="game">
-<svg class="cover" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bể cá với ba chú cá đang bơi">
-<defs>
-<linearGradient id="w" x2="0" y2="1"><stop stop-color="#5fd4f2"/><stop offset="1" stop-color="#1668b8"/></linearGradient>
-<g id="fish" stroke="#33200f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-<path d="M-30 0C-42-8-50-20-62-22C-57-8-57 8-62 22C-50 20-42 8-30 0Z"/>
-<path d="M-14-20C-8-36 10-38 18-32C16-26 16-22 18-18Z"/>
-<path d="M-36 0C-22-26 14-32 38-4C40-2 40 2 38 4C14 32-22 26-36 0Z"/>
-<path d="M-8 6C-18 8-22 16-20 22C-10 22-2 16 0 8Z"/>
-<path d="M36 5C32 9 28 9 25 7" fill="none"/>
-<circle cx="20" cy="-6" r="7.5" fill="#fff"/><circle cx="22.500" cy="-6" r="3.500" fill="#33200f" stroke="none"/>
-</g>
-</defs>
-<rect width="400" height="300" fill="url(#w)"/>
-<path d="M60 0h50L70 300H-40zM190 0h34l10 300H150zM300 0h60l90 300H350z" fill="#fff" opacity=".1"/>
-<path d="M0 252C60 236 110 262 180 250S320 238 400 254V300H0Z" fill="#f3d38b" stroke="#33200f" stroke-width="3"/>
-<g fill="none" stroke-linecap="round"><g stroke="#33200f" stroke-width="15"><path d="M44 262C30 230 58 208 42 172M70 266C84 240 60 222 74 196M352 262C338 226 368 200 350 156M326 264C314 244 334 226 322 206"/></g>
-<g stroke="#37b36b" stroke-width="9"><path d="M44 262C30 230 58 208 42 172M70 266C84 240 60 222 74 196M352 262C338 226 368 200 350 156M326 264C314 244 334 226 322 206"/></g></g>
-<path d="M22 276C22 252 92 250 96 276ZM300 280C302 252 376 250 382 280Z" fill="#8d93ad" stroke="#33200f" stroke-width="3" stroke-linejoin="round"/>
-<g fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width="2.500"><g class="bub"><circle cx="118" cy="196" r="7"/><circle cx="130" cy="176" r="4"/></g><g class="bub b"><circle cx="290" cy="210" r="6"/><circle cx="280" cy="190" r="3.500"/></g></g>
-<g transform="translate(205 118) scale(1.55)"><g class="swim"><use href="#fish" fill="#ff8a3d"/></g></g>
-<g transform="translate(108 74) scale(-.8 .8)"><g class="swim b"><use href="#fish" fill="#ffd84a"/></g></g>
-<g transform="translate(236 208) scale(.85)"><g class="swim c"><use href="#fish" fill="#ff7fa5"/></g></g>
-</svg>
+<li><a class="game" href="nuoi-ca/">
+<img class="cover" src="nuoi-ca/bia.jpg" width="1200" height="900" alt="Bể cá có cá chép hoá rồng, cá nóc, cua nhặt xu và một con cá mập đang tới">
 <div class="info">
 <h2>Bể Cá Vui Vãi</h2>
 <p>Nuôi cá chép hoá rồng, nhặt xu, đuổi quái biển.</p>
-<div class="foot"><span class="soon">Sắp ra mắt</span></div>
+<div class="foot"><span class="play">Chơi</span></div>
 </div>
-</div></li>
+</a></li>
 
 </ul>
 </main>

@@ -11,6 +11,7 @@ test('máy chủ phục vụ trang danh mục, game và link cũ', async () => {
     const home = await (await fetch(base + '/')).text();
     const links = [...home.matchAll(/<a class="game" href="([^"]+)"/g)].map((m) => m[1]);
     assert.ok(links.includes('nha-hang-vui-vai/'));
+    assert.ok(links.includes('nuoi-ca/'));
     for (const link of links) assert.equal((await fetch(`${base}/${link}`)).status, 200, link);
 
     const game = await (await fetch(base + '/nha-hang-vui-vai/')).text();
