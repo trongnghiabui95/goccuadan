@@ -1,13 +1,35 @@
-# goccuadan: trang danh mục game
+# goccuadan: vũ trường online
 
-Trang chủ `public/index.html` liệt kê các game. Mỗi game nằm trong thư mục riêng dưới `public/`:
+Trang chủ là một vũ trường chung: vào chọn tên, chọn điệu nhảy, cùng nghe nhạc YouTube.
+
+- **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
+- **Đăng ký bài hát**: dán link YouTube, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
+- **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
+- **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
+- **8 điệu nhảy**, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
+- Tối đa 60 người. Các con số nằm ở `LIMITS` trong `server/club.js`.
+
+Quảng cáo: video chạy trên máy từng người, theo tài khoản YouTube của chính họ. Trang không chặn quảng cáo và không dùng chung tài khoản. Theo [quy định của YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality), không đặt gì đè lên trình phát và không thu nhỏ dưới 200x200 px.
+
+Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại hoặc deploy là hàng chờ và chat mất.
+
+| Chỗ | Việc |
+| --- | --- |
+| `server/club.js` | Luật của phòng, không dính tới mạng |
+| `server/index.js` | Trang web và WebSocket `/ws` |
+| `server/youtube.js` | Lấy tên video qua oEmbed, không cần khoá API |
+| `public/js/scene.js`, `dancer.js` | Cảnh 3D (Three.js), nhân vật, điệu nhảy |
+| `public/js/player.js` | Trình phát YouTube và khớp giờ |
+| `public/js/main.js` | Giao diện và kết nối |
+
+## Hai game đã cất
+
+Vẫn chơi được, tiến trình đã lưu còn nguyên, chỉ không còn ở trang chủ. Danh sách nằm ở `/game/`:
 
 - `public/nha-hang-vui-vai/`: Nhà Hàng Vui Vãi
-- `public/nuoi-ca/`: Bể Cá Vui Vãi (sắp ra mắt)
+- `public/nuoi-ca/`: Bể Cá Vui Vãi
 
-Thêm game mới: đặt game vào `public/<tên-game>/index.html`, rồi chép một khối `<li>` trong `public/index.html` và đổi tên, ảnh bìa, đường dẫn.
-
-## Nhà Hàng Vui Vãi (bản thử)
+### Nhà Hàng Vui Vãi (bản thử)
 
 Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu isometric hoạt hình có viền.
 
@@ -39,7 +61,7 @@ npm install
 npm start
 ```
 
-Mở http://localhost:3000. Cũng có thể mở thẳng file `public/nha-hang-vui-vai/index.html` bằng trình duyệt.
+Mở http://localhost:3000. Mở thêm tab ẩn danh để thử nhiều người. Vũ trường cần máy chủ Node, không mở thẳng file HTML được.
 
 Chạy kiểm thử: `npm test`.
 
@@ -56,6 +78,6 @@ Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói F
 
 Đường dẫn cũ `/quan-may-vui/` tự chuyển về `/nha-hang-vui-vai/`. Quán đã lưu vẫn còn vì cùng tên miền.
 
-## GitHub Pages (tuỳ chọn)
+## GitHub Pages
 
-Toàn bộ là trang tĩnh nên cũng chạy được trên GitHub Pages: bật **Settings → Pages → Source: GitHub Actions**, rồi chạy tay workflow **Deploy GitHub Pages** trong tab Actions.
+GitHub Pages chỉ chạy được trang tĩnh nên chỉ dùng cho `/game/`. Vũ trường cần máy chủ, hãy dùng Render.

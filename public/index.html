@@ -2,84 +2,89 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>goccuadan: game chơi trên trình duyệt</title>
-<meta name="description" content="Các game nhỏ tiếng Việt chơi ngay trên trình duyệt, không cần cài đặt.">
-<meta name="theme-color" content="#ffc93c">
-<meta property="og:title" content="goccuadan: game chơi trên trình duyệt">
-<meta property="og:description" content="Các game nhỏ tiếng Việt chơi ngay trên trình duyệt, không cần cài đặt.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vũ Trường goccuadan</title>
+<meta name="description" content="Vào vũ trường, chọn điệu nhảy, đăng ký nhạc YouTube và quẩy cùng mọi người ngay trên trình duyệt.">
+<meta name="theme-color" content="#160b0d">
+<!-- YouTube cần biết trang nào đang nhúng video, đừng đổi thành no-referrer -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:title" content="Vũ Trường goccuadan">
+<meta property="og:description" content="Chọn tên, chọn điệu nhảy, đăng ký nhạc và quẩy cùng mọi người.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://goccuadan.onrender.com/nha-hang-vui-vai/bia.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236b1f2b'/%3E%3Cpath d='M12 22V8l12-2v14' fill='none' stroke='%23ffc83d' stroke-width='3'/%3E%3Ccircle cx='9.500' cy='22' r='3.500' fill='%23ffc83d'/%3E%3Ccircle cx='21.500' cy='20' r='3.500' fill='%23ffc83d'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light;--sun:#ffc93c;--ink:#33200f;--paper:#fffdf8;--coral:#d9431f;--teal:#17806f}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--sun);color:var(--ink);font:500 18px/1.4 "Baloo 2",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:1120px;margin:0 auto;padding:24px 16px 48px}
-h1{margin:0;font-size:clamp(40px,10vw,72px);font-weight:800;line-height:1;letter-spacing:-.03em}
-header p{text-wrap:balance;margin:4px 0 24px;font-size:clamp(18px,2.4vw,22px)}
-.games{list-style:none;margin:0;padding:0;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
-.game{display:flex;flex-direction:column;height:100%;color:inherit;text-decoration:none;background:var(--paper);border:3px solid var(--ink);border-radius:22px;overflow:hidden}
-a.game{box-shadow:0 6px 0 var(--ink);transition:transform .12s,box-shadow .12s;-webkit-tap-highlight-color:transparent}
-a.game:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
-@media(hover:hover){a.game:hover{transform:translateY(-3px);box-shadow:0 9px 0 var(--ink)}a.game:hover:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}}
-a.game:focus-visible{outline:4px solid var(--teal);outline-offset:4px}
-.cover{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-bottom:3px solid var(--ink)}
-.info{display:flex;flex-direction:column;flex:1;padding:14px 18px 18px}
-h2{margin:0;font-size:28px;font-weight:800;line-height:1.15}
-.info p{margin:4px 0 14px}
-.foot{margin-top:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:48px}
-.play{background:var(--coral);color:#fff;font-weight:800;font-size:20px;line-height:1;padding:15px 24px 13px;border-radius:14px}
-.save,.soon{font-weight:700}
-@media(prefers-reduced-motion:reduce){a.game{transition:none}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Bungee&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
 </head>
-<body>
-<div class="wrap">
-<header>
-<h1>goccuadan</h1>
-<p>Game chơi ngay trên trình duyệt, không cần cài.</p>
-</header>
-<main>
-<!-- Thêm game mới: đặt game vào public/<tên-game>/index.html rồi chép một khối <li> bên dưới.
-     Game chưa xong thì dùng <div class="game"> và dòng "Sắp ra mắt"; khi xong đổi <div> thành thẻ <a> như game đầu tiên. -->
-<ul class="games">
+<body class="outside">
 
-<li><a class="game" href="nha-hang-vui-vai/">
-<img class="cover" src="nha-hang-vui-vai/bia.webp" width="1200" height="900" alt="Quán ăn đông khách, đầu bếp đang nấu, ngoài cổng có vườn rau và ao vịt">
-<div class="info">
-<h2>Nhà Hàng Vui Vãi</h2>
-<p>Bày bàn ghế, trồng rau, nấu món Việt và mở rộng quán của bạn.</p>
-<div class="foot"><span class="play" id="nhvv-play">Chơi</span><span class="save" id="nhvv-save" hidden></span></div>
-</div>
-</a></li>
+<main id="club">
+  <section id="scene" aria-label="Sàn nhảy">
+    <canvas id="canvas"></canvas>
+    <!-- Không đặt gì đè lên khung này: quy định của trình phát YouTube -->
+    <div id="screen" hidden><div id="player"></div></div>
+  </section>
 
-<li><a class="game" href="nuoi-ca/">
-<img class="cover" src="nuoi-ca/bia.jpg" width="1200" height="900" alt="Bể cá có cá chép hoá rồng, cá nóc, cua nhặt xu và một con cá mập đang tới">
-<div class="info">
-<h2>Bể Cá Vui Vãi</h2>
-<p>Nuôi cá chép hoá rồng, nhặt xu, đuổi quái biển.</p>
-<div class="foot"><span class="play">Chơi</span></div>
-</div>
-</a></li>
+  <section id="moves" aria-label="Điệu nhảy và sân khấu">
+    <button id="stage-btn" type="button">Xin lên sân khấu</button>
+    <div id="dances" role="radiogroup" aria-label="Chọn điệu nhảy"></div>
+  </section>
 
-</ul>
+  <aside id="side">
+    <div id="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="music" aria-selected="true" aria-controls="music">Nhạc</button>
+      <button type="button" role="tab" data-tab="talk" aria-selected="false" aria-controls="talk">Chat <span id="unread" hidden></span></button>
+    </div>
+    <section id="music" role="tabpanel">
+      <div id="now">
+        <p id="now-title">Chưa có bài nào</p>
+        <p id="now-by">Dán link YouTube bên dưới để mở màn.</p>
+        <div id="now-bar" hidden>
+          <button id="skip" type="button"></button>
+          <button id="unblock" type="button" hidden>Bật nhạc</button>
+        </div>
+      </div>
+      <form id="add">
+        <label for="link">Đăng ký bài hát</label>
+        <div class="row">
+          <input id="link" type="text" inputmode="url" autocomplete="off" placeholder="Dán link YouTube" maxlength="300">
+          <button type="submit">Thêm</button>
+        </div>
+        <a href="https://www.youtube.com/" target="_blank" rel="noopener">Mở YouTube để tìm bài</a>
+      </form>
+      <h2>Bài tiếp theo <span id="queue-n"></span></h2>
+      <ol id="queue"></ol>
+    </section>
+    <section id="talk" role="tabpanel">
+      <h2>Chat <span id="people-n"></span></h2>
+      <ol id="chat" aria-live="polite"></ol>
+      <form id="say">
+        <div class="row">
+          <input id="text" type="text" autocomplete="off" placeholder="Nhắn cho cả phòng" maxlength="200" aria-label="Tin nhắn">
+          <button type="submit">Gửi</button>
+        </div>
+      </form>
+    </section>
+    <p id="notice" role="status" hidden></p>
+  </aside>
 </main>
-</div>
-<script>
-// Hiện tiến trình đã lưu của Nhà Hàng Vui Vãi (cùng khoá localStorage với game)
-function showSave(){
- try{
-  const s=JSON.parse(localStorage.getItem('quanmayvui-v1')),ok=s&&s.v===1&&Array.isArray(s.objs);
-  document.getElementById('nhvv-play').textContent=ok?'Chơi tiếp':'Chơi';
-  const el=document.getElementById('nhvv-save');el.hidden=!ok;
-  if(ok)el.textContent=`Cấp ${s.lv}, ${Number(s.coins).toLocaleString('vi-VN')} xu`;
- }catch(e){}
-}
-showSave();
-addEventListener('pageshow',showSave);
-</script>
+
+<form id="door">
+  <h1>Vũ Trường<br>goccuadan</h1>
+  <div class="card">
+    <canvas id="preview" width="360" height="400" aria-hidden="true"></canvas>
+    <div class="fields">
+      <label for="name">Tên của bạn</label>
+      <input id="name" type="text" maxlength="20" autocomplete="nickname" required>
+      <button id="reroll" type="button">Đổi trang phục</button>
+      <button id="enter" type="submit">Vào nhảy</button>
+      <p id="door-msg" role="alert"></p>
+    </div>
+  </div>
+</form>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
