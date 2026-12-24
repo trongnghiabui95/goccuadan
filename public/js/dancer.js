@@ -19,6 +19,8 @@ const geo = {
   skirt: new THREE.CylinderGeometry(0.2, 0.36, 0.26, 16),
   brim: new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20),
   box: new THREE.BoxGeometry(1, 1, 1),
+  ear: new THREE.ConeGeometry(0.1, 0.2, 12),
+  band: new THREE.TorusGeometry(0.335, 0.035, 8, 28),
   face: new THREE.SphereGeometry(0.334, 20, 14, Math.PI / 2 - 0.85, 1.7, 1.05, 1.15),
   shadow: new THREE.CircleGeometry(0.42, 20),
 };
@@ -42,14 +44,36 @@ function faceMaterial() {
   return (faceMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
 }
 
-/** Tách số trang phục thành các lựa chọn, ai cũng thấy giống nhau. */
-export function lookParts(seed) {
-  let s = (seed + 1) * 2654435761 >>> 0;
+export const GENDERS = [['nu', 'Nữ'], ['nam', 'Nam'], ['tu-do', 'Tự do']];
+// Mỗi kiểu có bản nữ và bản nam; "Tự do" lấy ngẫu nhiên một trong hai theo bộ màu
+export const STYLES = [
+  ['Disco', { afro: 1, shades: 1, skirt: 1 }, { afro: 1, shades: 1 }],
+  ['Hip hop', { cap: 1, sides: 1 }, { cap: 1 }],
+  ['Rock', { sides: 1, shades: 1, dark: 1, skirt: 1 }, { mohawk: 1, dark: 1 }],
+  ['Tai mèo', { ears: 1, sides: 1, skirt: 1 }, { ears: 1 }],
+  ['Dạ hội', { bun: 1, dress: 1, skirt: 1 }, { bow: 1, suit: 1 }],
+  ['Thể thao', { band: 1, pony: 1 }, { band: 1 }],
+];
+
+/** Gói lựa chọn thành một số để gửi qua mạng: kiểu + 8 × giới tính + 32 × bộ màu. */
+export const packLook = ({ style, gender, color }) => style + 8 * gender + 32 * color;
+export const unpackLook = (n) => ({ style: (n % 8) % STYLES.length, gender: (n >> 3) % 4 % GENDERS.length, color: n >> 5 });
+
+export function lookParts(look) {
+  const { style, gender, color } = unpackLook(look);
+  let s = (color + 1) * 2654435761 >>> 0;
   const pick = (n) => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; };
   pick(2);
-  return { skin: SKIN[pick(4)], hair: HAIR[pick(6)], shirt: SHIRT[pick(8)], pants: PANTS[pick(5)], style: pick(5), skirt: pick(3) === 0, shades: pick(4) === 0 };
+  const L = { skin: SKIN[pick(4)], hair: HAIR[pick(6)], shirt: SHIRT[pick(8)], pants: PANTS[pick(5)] };
+  L.accent = L.shirt;                       // màu tên trong chat, mũ, băng đô
+  const form = gender === 2 ? pick(2) : gender;
+  Object.assign(L, STYLES[style][1 + form]);
+  if (L.dark) { L.shirt = '#2a2226'; L.pants = L.skirt ? L.accent : '#3a3f55'; }
+  if (L.dress) L.pants = L.shirt;
+  if (L.suit) { L.shirt = '#f6efe2'; L.pants = '#2d3142'; }
+  return L;
 }
-export const lookColor = (seed) => lookParts(seed).shirt;
+export const lookColor = (look) => lookParts(look).accent;
 
 export function makeDancer(look) {
   const L = lookParts(look);
@@ -71,12 +95,18 @@ export function makeDancer(look) {
   add(head, geo.sphere, mat(L.skin), 0, 0.27, 0, 0.32, 0.31, 0.31);
   const face = new THREE.Mesh(geo.face, faceMaterial()); face.position.y = 0.27; head.add(face);
   const hair = mat(L.hair);
-  const cap = add(head, geo.dome, L.style === 4 ? mat(L.shirt) : hair, 0, 0.3, -0.03, 0.355, 0.345, 0.35); cap.rotation.x = -0.28;
-  if (L.style === 0) add(head, geo.sphere, hair, 0, 0.68, -0.08, 0.15);                                   // búi tó
-  if (L.style === 1) { add(head, geo.limb, hair, 0.3, 0.12, -0.08, 0.09, 0.11, 0.12); add(head, geo.limb, hair, -0.3, 0.12, -0.08, 0.09, 0.11, 0.12); }   // tóc dài hai bên
-  if (L.style === 2) for (let i = -2; i <= 2; i++) add(head, geo.sphere, hair, 0, 0.62 - Math.abs(i) * 0.05, i * 0.11, 0.06, 0.13, 0.08);   // mào
-  if (L.style === 3) for (const [x, y, z] of [[0.2, 0.52, 0], [-0.2, 0.52, 0], [0, 0.6, 0.04], [0.28, 0.32, -0.12], [-0.28, 0.32, -0.12], [0, 0.42, -0.25]]) add(head, geo.sphere, hair, x, y, z, 0.17);   // tóc xù
-  if (L.style === 4) add(head, geo.brim, mat(L.shirt), 0, 0.45, 0.16, 0.95, 1, 1);                        // mũ lưỡi trai
+  const accent = mat(L.accent);
+  const top = add(head, geo.dome, L.cap ? accent : hair, 0, 0.3, -0.03, 0.355, 0.345, 0.35); top.rotation.x = -0.28;
+  if (L.cap) add(head, geo.brim, accent, 0, 0.45, 0.16, 0.95, 1, 1);
+  if (L.bun) add(head, geo.sphere, hair, 0, 0.68, -0.08, 0.15);
+  if (L.sides) for (const x of [0.3, -0.3]) add(head, geo.limb, hair, x, 0.1, -0.08, 0.09, 0.12, 0.12);
+  if (L.mohawk) for (let i = -2; i <= 2; i++) add(head, geo.sphere, accent, 0, 0.62 - Math.abs(i) * 0.05, i * 0.11, 0.06, 0.15, 0.08);
+  if (L.afro) for (const [x, y, z] of [[0.2, 0.52, 0], [-0.2, 0.52, 0], [0, 0.6, 0.04], [0.28, 0.32, -0.12], [-0.28, 0.32, -0.12], [0, 0.42, -0.25]]) add(head, geo.sphere, hair, x, y, z, 0.17);
+  if (L.ears) for (const d of [1, -1]) { const e = add(head, geo.ear, accent, d * 0.19, 0.68, 0, 1); e.rotation.z = -d * 0.3; }
+  if (L.band) { const o = add(head, geo.band, accent, 0, 0.42, -0.01, 1); o.rotation.x = Math.PI / 2 - 0.2; }
+  if (L.pony) { add(head, geo.sphere, accent, 0, 0.5, -0.33, 0.07); const o = add(head, geo.limb, hair, 0.12, 0.34, -0.42, 0.1, 0.13, 0.1); o.rotation.z = 0.35; }
+  if (L.bow) for (const d of [1, -1]) { const o = add(chest, geo.ear, accent, d * 0.06, 0.4, 0.17, 0.55); o.rotation.z = d * Math.PI / 2; }
+  if (L.suit) for (const d of [1, -1]) add(chest, geo.box, mat('#2d3142'), d * 0.13, 0.2, 0.1, 0.12, 0.44, 0.17);
   if (L.shades) for (const x of [-0.12, 0.12]) add(head, geo.box, mat('#1d0d08'), x, 0.31, 0.32, 0.19, 0.11, 0.05);
 
   const arm = (side) => {

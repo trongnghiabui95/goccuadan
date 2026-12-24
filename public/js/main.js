@@ -1,4 +1,4 @@
-import { DANCES, lookColor } from './dancer.js';
+import { DANCES, GENDERS, STYLES, lookColor, packLook, unpackLook } from './dancer.js';
 import { Preview, Scene } from './scene.js';
 import { ScreenPlayer } from './player.js';
 
@@ -12,7 +12,11 @@ const disk = store(() => localStorage), tab = store(() => sessionStorage);
 const token = tab.get('vutruong-ve') ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 tab.set('vutruong-ve', token);
 let name = disk.get('vutruong-ten') ?? '';
-let look = Number(disk.get('vutruong-do') ?? Math.floor(Math.random() * 1e6));
+const randomColor = () => Math.floor(Math.random() * 30_000);
+const saved = Number(disk.get('vutruong-nhanvat') ?? NaN);
+const pick = Number.isInteger(saved) && saved >= 0 ? unpackLook(saved)
+  : { gender: Math.floor(Math.random() * 2), style: Math.floor(Math.random() * STYLES.length), color: randomColor() };
+let look = packLook(pick);
 let dance = DANCES.some(([id]) => id === disk.get('vutruong-dieu')) ? disk.get('vutruong-dieu') : 'lac-lu';
 
 let ws, me = null, inside = false, offset = 0, bestTrip = Infinity, retry = 0, stopped = false;
@@ -26,7 +30,16 @@ const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); 
 const preview = new Preview($('preview'));
 $('name').value = name;
 preview.show(look, dance);
-$('reroll').onclick = () => { look = Math.floor(Math.random() * 1e6); preview.show(look, DANCES[look % DANCES.length][0]); };
+const dress = () => { look = packLook(pick); preview.show(look, dance); };
+$('reroll').onclick = () => { pick.color = randomColor(); dress(); };
+for (const [box, key, names] of [['genders', 'gender', GENDERS.map((g) => g[1])], ['styles', 'style', STYLES.map((s) => s[0])]]) {
+  names.forEach((text, i) => {
+    const l = document.createElement('label'), r = document.createElement('input');
+    r.type = 'radio'; r.name = key; r.checked = pick[key] === i;
+    r.onchange = () => { pick[key] = i; dress(); };
+    l.append(r, text); $(box).append(l);
+  });
+}
 $('door').onsubmit = (e) => {
   e.preventDefault();
   name = $('name').value.trim();
@@ -62,7 +75,7 @@ function backToDoor(text) {
 function openClub() {
   inside = true;
   document.body.classList.remove('outside');
-  disk.set('vutruong-ten', name); disk.set('vutruong-do', look);
+  disk.set('vutruong-ten', name); disk.set('vutruong-nhanvat', look);
   preview.run(false);
   if (scene) return;
   scene = new Scene($('canvas'), (x, z) => { if (stage.id !== me) send({ type: 'move', x, z }); });

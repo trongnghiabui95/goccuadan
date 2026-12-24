@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 const lookup = async (id) => ({ title: 'Bài ' + id });
 
-test('máy chủ phục vụ vũ trường, hai game đã cất và link cũ', async () => {
+test('máy chủ phục vụ vũ trường, hai game cũ và link cũ', async () => {
   const { stop, port } = await startServer(0, { lookup });
   try {
     const base = `http://localhost:${port}`;
@@ -18,16 +18,14 @@ test('máy chủ phục vụ vũ trường, hai game đã cất và link cũ', a
     assert.match(home, /strict-origin-when-cross-origin/);   // YouTube báo lỗi 153 nếu thiếu Referer
     for (const f of ['/js/main.js', '/style.css', '/vendor/three/three.module.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
-    const list = await (await fetch(base + '/game/')).text();
-    const links = [...list.matchAll(/<a class="game" href="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(links, ['../nha-hang-vui-vai/', '../nuoi-ca/']);
-    for (const link of links) assert.equal((await fetch(new URL(link, base + '/game/'))).status, 200, link);
+    const links = [...home.match(/<nav id="games"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(links, ['nha-hang-vui-vai/', 'nuoi-ca/']);
+    for (const link of links) assert.equal((await fetch(`${base}/${link}`)).status, 200, link);
 
     const game = await (await fetch(base + '/nha-hang-vui-vai/')).text();
     assert.match(game, /<title>Nhà Hàng Vui Vãi<\/title>/);
     // Khoá lưu không được đổi, nếu không người chơi cũ mất quán
     assert.match(game, /KEY='quanmayvui-v1'/);
-    assert.match(list, /'quanmayvui-v1'/);
 
     const old = await fetch(base + '/quan-may-vui/', { redirect: 'manual' });
     assert.equal(old.status, 302);

@@ -1,6 +1,6 @@
 # goccuadan: vũ trường online
 
-Trang chủ là một vũ trường chung: vào chọn tên, chọn điệu nhảy, cùng nghe nhạc YouTube.
+Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiểu nhân vật, rồi cùng nhảy và nghe nhạc YouTube.
 
 - **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
 - **Đăng ký bài hát**: dán link YouTube, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
@@ -22,9 +22,9 @@ Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại
 | `public/js/player.js` | Trình phát YouTube và khớp giờ |
 | `public/js/main.js` | Giao diện và kết nối |
 
-## Hai game đã cất
+## Hai game cũ
 
-Vẫn chơi được, tiến trình đã lưu còn nguyên, chỉ không còn ở trang chủ. Danh sách nằm ở `/game/`:
+Vẫn chơi được, tiến trình đã lưu còn nguyên. Vào từ góc trên của màn hình chọn nhân vật:
 
 - `public/nha-hang-vui-vai/`: Nhà Hàng Vui Vãi
 - `public/nuoi-ca/`: Bể Cá Vui Vãi
@@ -80,4 +80,4 @@ Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói F
 
 ## GitHub Pages
 
-GitHub Pages chỉ chạy được trang tĩnh nên chỉ dùng cho `/game/`. Vũ trường cần máy chủ, hãy dùng Render.
+GitHub Pages chỉ chạy được trang tĩnh nên chỉ chơi được hai game cũ. Vũ trường cần máy chủ, hãy dùng Render.

@@ -72,13 +72,19 @@
 </main>
 
 <form id="door">
-  <h1>Vũ Trường<br>goccuadan</h1>
+  <nav id="games" aria-label="Game khác">
+    <a href="nha-hang-vui-vai/"><img src="nha-hang-vui-vai/bia.webp" width="56" height="42" alt="">Nhà Hàng Vui Vãi</a>
+    <a href="nuoi-ca/"><img src="nuoi-ca/bia.jpg" width="56" height="42" alt="">Bể Cá Vui Vãi</a>
+  </nav>
+  <h1>Vũ Trường <br>goccuadan</h1>
   <div class="card">
     <canvas id="preview" width="360" height="400" aria-hidden="true"></canvas>
     <div class="fields">
       <label for="name">Tên của bạn</label>
       <input id="name" type="text" maxlength="20" autocomplete="nickname" required>
-      <button id="reroll" type="button">Đổi trang phục</button>
+      <fieldset><legend>Giới tính</legend><div id="genders" class="picks"></div></fieldset>
+      <fieldset><legend>Kiểu nhân vật</legend><div id="styles" class="picks three"></div></fieldset>
+      <button id="reroll" type="button">Đổi màu</button>
       <button id="enter" type="submit">Vào nhảy</button>
       <p id="door-msg" role="alert"></p>
     </div>

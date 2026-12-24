@@ -59,14 +59,25 @@ ol{list-style:none;margin:0;padding:0}
 #door{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:28px;padding:24px 16px;background:radial-gradient(90% 60% at 50% 0,#6b1f2b 0,#2f1116 55%,var(--night) 100%)}
 body:not(.outside) #door{display:none}
 #door h1{margin:0;text-align:center;font:400 clamp(34px,8.5vw,76px)/1.12 Bungee,"Be Vietnam Pro",sans-serif;color:var(--gold)}
-.card{display:flex;align-items:center;gap:20px;width:min(100%,520px)}
-#preview{width:180px;height:200px;flex:none}
+.card{display:flex;align-items:center;gap:20px;width:min(100%,600px)}
+#preview{width:225px;height:250px;flex:none}
 .fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
-.fields label{font-weight:700}
+.fields>label,legend{font-weight:700;padding:0;margin-bottom:6px}
+.fields>label{margin-bottom:-4px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.picks label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--velvet2);font-weight:600;font-size:15px;cursor:pointer}
+.picks input{position:absolute;inset:0;opacity:0;min-height:0;margin:0;cursor:pointer}
+.picks label:has(:checked){background:var(--mint);color:var(--ink)}
+.picks label:has(:focus-visible){outline:3px solid var(--mint);outline-offset:2px}
+#games{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;gap:8px}
+#games a{color:var(--text);display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:12px;background:var(--velvet2);text-decoration:none;font-weight:600;font-size:14px}
+#games img{border-radius:8px;object-fit:cover;display:block}
 #enter{background:var(--gold);color:var(--ink);min-height:52px;font-size:18px}
 #reroll{background:#0000;border:1px solid var(--line)}
 #door-msg{margin:0;color:#ffb0a6;min-height:1.45em}
-@media(max-width:420px){.card{flex-direction:column;gap:8px}.fields{width:100%}#preview{width:153px;height:170px}#door{gap:12px}}
+@media(max-width:560px){.card{flex-direction:column;gap:4px}.fields{width:100%}#preview{width:135px;height:150px}#door{gap:8px;padding-top:calc(74px + env(safe-area-inset-top))}#games{left:12px}#games a{flex:1;min-width:0;font-size:13px;line-height:1.2;padding-right:6px;gap:8px}}
+@media(max-height:620px) and (min-width:561px){#door{padding-top:70px;gap:12px}#door h1{font-size:30px}#door h1 br{display:none}}
 
 @media(max-width:860px) and (orientation:portrait){
   #club{grid-template:"scene" minmax(0,1.5fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
