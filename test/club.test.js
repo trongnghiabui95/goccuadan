@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Club, LIMITS, parseVideoId, cleanText } from '../server/club.js';
-import { lookupVideo } from '../server/youtube.js';
+import { createSearch, lookupVideo } from '../server/youtube.js';
 
 const V = (n) => String(n).padStart(11, 'a');
-function setup(lookup = async (id) => ({ title: 'Bài ' + id })) {
+function setup(lookup = async (id) => ({ title: 'Bài ' + id }), search) {
   const clock = { t: 1_000_000 };
-  const club = new Club({ lookup, now: () => clock.t });
+  const club = new Club({ lookup, search, now: () => clock.t });
   const enter = (name, token) => {
     const inbox = [];
     const conn = { send: (m) => inbox.push(structuredClone(m)), close() {} };
@@ -129,4 +129,26 @@ test('oEmbed: video cấm nhúng bị từ chối, mất mạng vẫn nhận', a
   await assert.rejects(lookupVideo(V(1), async () => ({ status: 400, ok: false })), /Không tìm thấy/);
   assert.deepEqual(await lookupVideo(V(1), async () => { throw new Error('mạng'); }), { title: '' });
   assert.deepEqual(await lookupVideo(V(1), async () => ({ status: 200, ok: true, json: async () => ({ title: 'Hay' }) })), { title: 'Hay' });
+});
+
+test('nhập tên bài thì tìm rồi đưa vào hàng chờ, link hỏng thì không tìm', async () => {
+  const asked = [];
+  const { club, enter } = setup(undefined, async (q) => { asked.push(q); return V(9); });
+  const a = enter('A');
+  await club.addSong(a.user, '  Lạc   trôi ');
+  assert.deepEqual(asked, ['Lạc trôi']); assert.equal(club.song.videoId, V(9));
+  await club.addSong(a.user, 'lạc trôi');                    // tìm ra đúng bài đang phát
+  assert.equal(club.queue.length, 0);
+  for (const bad of ['', 'https://example.com/a', 'youtube.com/playlist?list=1']) await club.addSong(a.user, bad);
+  assert.equal(asked.length, 2);
+});
+
+test('tìm bài: nhớ kết quả, báo rõ khi thiếu khoá, hết lượt, không có bài', async () => {
+  let calls = 0;
+  const reply = (status, body) => async (url, opt) => { calls++; assert.equal(opt.headers['x-goog-api-key'], 'k'); assert.doesNotMatch(url, /key=/); return { ok: status === 200, status, json: async () => body }; };
+  const find = createSearch({ key: 'k', fetchFn: reply(200, { items: [{ id: { videoId: V(1) } }] }) });
+  assert.equal(await find('Lạc Trôi'), V(1)); assert.equal(await find('lạc trôi'), V(1)); assert.equal(calls, 1);
+  await assert.rejects(createSearch({ key: '' })('x'), /chưa được bật/);
+  await assert.rejects(createSearch({ key: 'k', fetchFn: reply(403, {}) })('x'), /hết lượt/);
+  await assert.rejects(createSearch({ key: 'k', fetchFn: reply(200, { items: [] }) })('x'), /Không tìm thấy/);
 });

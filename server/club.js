@@ -43,9 +43,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 export class Club {
-  /** @param lookup async (videoId) => ({ title }) hoặc ném lỗi có .userMessage */
-  constructor({ lookup, now = Date.now, random = Math.random }) {
-    Object.assign(this, { lookup, now, random });
+  /**
+   * @param lookup async (videoId) => ({ title }) hoặc ném lỗi có .userMessage
+   * @param search async (tên bài) => videoId hoặc ném lỗi có .userMessage
+   */
+  constructor({ lookup, search, now = Date.now, random = Math.random }) {
+    Object.assign(this, { lookup, search, now, random });
     this.users = new Map();   // id -> người (kể cả đang rớt mạng tạm thời)
     this.chat = [];
     this.queue = [];
@@ -200,22 +203,27 @@ export class Club {
   }
 
   // ---- nhạc ----
-  async addSong(user, link) {
-    const videoId = parseVideoId(link);
-    if (!videoId) return this.tell(user, 'Link này không phải video YouTube. Bạn chép link từ nút Chia sẻ của video nhé.');
+  /** text là link YouTube, hoặc tên bài hát để tìm. */
+  async addSong(user, text) {
     if (user.adding) return;
+    let videoId = parseVideoId(text);
+    const query = videoId ? null : cleanText(text, 100);
+    if (!videoId && (!query || /^https?:|^www\.|youtu\.?be/i.test(query))) return this.tell(user, 'Link này không phải video YouTube. Bạn dán link khác hoặc nhập tên bài hát nhé.');
     const problem = () => {
       if (this.queue.filter((s) => s.byId === user.id).length >= LIMITS.queuePerPerson) return `Mỗi người chờ tối đa ${LIMITS.queuePerPerson} bài. Đợi một bài phát xong rồi thêm tiếp nhé.`;
       if (this.queue.length >= LIMITS.queue) return 'Hàng chờ đã đầy, lát nữa bạn thêm nhé.';
-      if (this.song?.videoId === videoId || this.queue.some((s) => s.videoId === videoId)) return 'Bài này đang phát hoặc đã có trong hàng chờ rồi.';
+      if (videoId && (this.song?.videoId === videoId || this.queue.some((s) => s.videoId === videoId))) return 'Bài này đang phát hoặc đã có trong hàng chờ rồi.';
       return null;
     };
     let why = problem();
     if (why) return this.tell(user, why);
     user.adding = true;
     let info;
-    try { info = await this.lookup(videoId); } catch (e) {
-      return this.tell(user, e.userMessage ?? 'Chưa kiểm tra được video này, bạn thử lại nhé.');
+    try {
+      videoId ??= await this.search(query);
+      info = await this.lookup(videoId);
+    } catch (e) {
+      return this.tell(user, e.userMessage ?? 'Chưa kiểm tra được bài này, bạn thử lại nhé.');
     } finally { user.adding = false; }
     if (this.users.get(user.id) !== user) return;
     why = problem();        // hàng chờ có thể đã đổi trong lúc hỏi YouTube

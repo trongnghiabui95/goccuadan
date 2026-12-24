@@ -3,7 +3,7 @@
 Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiểu nhân vật, rồi cùng nhảy và nghe nhạc YouTube.
 
 - **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
-- **Đăng ký bài hát**: dán link YouTube, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
+- **Đăng ký bài hát**: nhập tên bài (lấy clip nhạc đầu tiên trên YouTube) hoặc dán link, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
 - **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
 - **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
 - **8 điệu nhảy**, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
@@ -17,10 +17,19 @@ Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại
 | --- | --- |
 | `server/club.js` | Luật của phòng, không dính tới mạng |
 | `server/index.js` | Trang web và WebSocket `/ws` |
-| `server/youtube.js` | Lấy tên video qua oEmbed, không cần khoá API |
-| `public/js/scene.js`, `dancer.js` | Cảnh 3D (Three.js), nhân vật, điệu nhảy |
+| `server/youtube.js` | Lấy tên video qua oEmbed, tìm bài theo tên qua YouTube Data API |
+| `public/js/room.js`, `scene.js` | Căn phòng 3D, máy quay, màn chiếu (Three.js) |
+| `public/js/dancer.js` | Nhân vật và điệu nhảy |
 | `public/js/player.js` | Trình phát YouTube và khớp giờ |
 | `public/js/main.js` | Giao diện và kết nối |
+
+## Bật tìm bài theo tên
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com), tạo project, bật **YouTube Data API v3**.
+2. Vào **Credentials → Create credentials → API key**, giới hạn khoá chỉ dùng cho YouTube Data API v3.
+3. Trên Render mở service → **Environment**, thêm biến `YOUTUBE_API_KEY`.
+
+Google cho [100 lượt tìm mỗi ngày](https://developers.google.com/youtube/v3/determine_quota_cost); tên đã tìm rồi không tốn thêm lượt. Không đưa khoá vào mã nguồn. Thiếu khoá thì vẫn dán link được.
 
 ## Hai game cũ
 

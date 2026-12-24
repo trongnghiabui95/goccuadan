@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Vũ Trường goccuadan</title>
 <meta name="description" content="Vào vũ trường, chọn điệu nhảy, đăng ký nhạc YouTube và quẩy cùng mọi người ngay trên trình duyệt.">
-<meta name="theme-color" content="#160b0d">
+<meta name="theme-color" content="#0b0614">
 <!-- YouTube cần biết trang nào đang nhúng video, đừng đổi thành no-referrer -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="Vũ Trường goccuadan">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Bungee&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body class="outside">
 
@@ -40,7 +40,7 @@
     <section id="music" role="tabpanel">
       <div id="now">
         <p id="now-title">Chưa có bài nào</p>
-        <p id="now-by">Dán link YouTube bên dưới để mở màn.</p>
+        <p id="now-by">Nhập tên bài hát bên dưới để mở màn.</p>
         <div id="now-bar" hidden>
           <button id="skip" type="button"></button>
           <button id="unblock" type="button" hidden>Bật nhạc</button>
@@ -49,10 +49,9 @@
       <form id="add">
         <label for="link">Đăng ký bài hát</label>
         <div class="row">
-          <input id="link" type="text" inputmode="url" autocomplete="off" placeholder="Dán link YouTube" maxlength="300">
+          <input id="link" type="text" autocomplete="off" placeholder="Tên bài hoặc link" maxlength="300">
           <button type="submit">Thêm</button>
         </div>
-        <a href="https://www.youtube.com/" target="_blank" rel="noopener">Mở YouTube để tìm bài</a>
       </form>
       <h2>Bài tiếp theo <span id="queue-n"></span></h2>
       <ol id="queue"></ol>

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Club } from './club.js';
-import { lookupVideo } from './youtube.js';
+import { createSearch, lookupVideo } from './youtube.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -14,15 +14,15 @@ export function createApp() {
   app.get('/healthz', (_req, res) => res.send('ok'));
   // Đường dẫn cũ của Nhà Hàng Vui Vãi, giữ lại để link đã chia sẻ vẫn vào được
   app.get(['/quan-may-vui', '/quan-may-vui/'], (_req, res) => res.redirect(302, '/nha-hang-vui-vai/'));
-  app.use('/vendor/three', express.static(path.join(root, 'node_modules/three/build')));
+  for (const dir of ['build', 'examples/jsm']) app.use(`/vendor/three/${dir}`, express.static(path.join(root, 'node_modules/three', dir), { maxAge: '1d' }));
   app.use(express.static(path.join(root, 'public')));
   return app;
 }
 
-export function startServer(port = Number(process.env.PORT) || 3000, { lookup = lookupVideo } = {}) {
+export function startServer(port = Number(process.env.PORT) || 3000, { lookup = lookupVideo, search = createSearch() } = {}) {
   const server = createServer(createApp());
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
-  const club = new Club({ lookup });
+  const club = new Club({ lookup, search });
 
   wss.on('connection', (ws) => {
     let user = null;

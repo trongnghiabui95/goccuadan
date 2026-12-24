@@ -78,22 +78,19 @@ function openClub() {
   disk.set('vutruong-ten', name); disk.set('vutruong-nhanvat', look);
   preview.run(false);
   if (scene) return;
-  scene = new Scene($('canvas'), (x, z) => { if (stage.id !== me) send({ type: 'move', x, z }); });
+  scene = new Scene($('canvas'), $('screen'), (x, z) => { if (stage.id !== me) send({ type: 'move', x, z }); });
   scene.clock = serverNow;
   screen = new ScreenPlayer($('screen'), {
     playing: (id, at, duration) => send({ type: 'song-playing', id, at, duration }),
     error: (id) => send({ type: 'song-error', id }),
     blocked: (yes) => { $('unblock').hidden = !yes; },
   }, serverNow);
-  const fit = () => {
-    const r = scene.layout($('scene').clientWidth, $('scene').clientHeight);
-    if (r) for (const k in r) $('screen').style[k] = r[k] + 'px';
-  };
+  const fit = () => scene.layout($('scene').clientWidth, $('scene').clientHeight);
   new ResizeObserver(fit).observe($('scene'));
   fit();
-  const idle = () => scene.setIdle(['Chưa có nhạc', 'Dán link YouTube để mở màn']);
+  const idle = () => scene.setIdle(['Chưa có nhạc', 'Đăng ký bài đầu tiên để mở màn']);
   idle();
-  Promise.all([document.fonts.load('64px Bungee', 'Chưa có nhạc'), document.fonts.load('600 24px "Be Vietnam Pro"', 'Dán để mở màn')]).then(idle, () => {});
+  Promise.all([document.fonts.load('64px Bungee', 'Chưa có nhạc'), document.fonts.load('600 24px "Be Vietnam Pro"', 'Đăng ký để mở màn')]).then(idle, () => {});
 }
 
 // ---- tin từ máy chủ ----
@@ -167,10 +164,10 @@ for (const b of $('tabs').children) b.onclick = () => {
 // ---- nhạc ----
 function drawMusic() {
   const s = music.song;
-  scene.playing = Boolean(s);
+  scene.setPlaying(Boolean(s));
   screen.show(s);
   $('now-title').textContent = s ? s.title : 'Chưa có bài nào';
-  $('now-by').textContent = s ? `${s.by} đăng ký` : 'Dán link YouTube bên dưới để mở màn.';
+  $('now-by').textContent = s ? `${s.by} đăng ký` : 'Nhập tên bài hát bên dưới để mở màn.';
   $('now-bar').hidden = !s;
   if (s) {
     const own = s.byId === me, voted = s.votes.includes(me);

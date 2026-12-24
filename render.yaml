@@ -6,3 +6,7 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /healthz
+    envVars:
+      # Khoá YouTube Data API v3 để tìm bài theo tên; thiếu thì chỉ dán link được
+      - key: YOUTUBE_API_KEY
+        sync: false

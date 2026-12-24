@@ -1,133 +1,145 @@
-// Cảnh vũ trường. Máy quay chiếu lệch trục nên bức tường sau luôn song song với màn hình,
-// nhờ vậy khung YouTube (thẻ HTML) nằm khít vào màn chiếu và không bao giờ bị cảnh che.
+// Cảnh 3D: máy quay phối cảnh xoay được, màn chiếu là khung YouTube thật (thẻ HTML) được uốn
+// theo đúng góc nhìn. Khung này luôn nằm trên canvas nên không vật gì trong cảnh che được nó.
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeDancer, poseDancer } from './dancer.js';
+import { ROOM, SCREEN, STAGE, buildRoom } from './room.js';
 
-const WALL_Z = -8, STAGE = { z0: -8, z1: -5, h: 0.8, w: 7 }, FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
-const FRONT_Z = 5, GAP = 3.3;                 // GAP: khoảng từ sàn tới mép dưới màn chiếu
+const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 const BPM = 120;
+const PX = { w: 960, h: 540 };                // cỡ gốc của khung YouTube trước khi uốn theo góc nhìn
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Scene {
-  constructor(canvas, onFloor) {
-    this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  constructor(canvas, screen, onFloor) {
+    Object.assign(this, { canvas, screen });
+    this.high = !matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.shadowMap.enabled = this.high;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#160b0d');
-    this.camera = new THREE.PerspectiveCamera();
-    this.camera.matrixAutoUpdate = true;
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
+    this.view = { yaw: 0, pitch: 0.06, dist: 1, toYaw: 0, toPitch: 0.06, toDist: 1 };
     this.people = new Map();
     this.clock = Date.now;                    // main.js thay bằng giờ máy chủ để mọi máy cùng nhịp
     this.performer = null;
     this.playing = false;
-    this.build();
-    canvas.addEventListener('click', (e) => {
-      const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera);
-      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
-      if (hit && hit.z > STAGE.z1 && hit.z < FRONT_Z + 0.5) onFloor(clamp(hit.x, -FLOOR.x, FLOOR.x), clamp(hit.z, FLOOR.zMin, FLOOR.zMax));
-    });
-    this.last = performance.now();
+    this.idle = document.createElement('canvas'); this.idle.width = 960; this.idle.height = 540;
+    this.idleTex = new THREE.CanvasTexture(this.idle); this.idleTex.colorSpace = THREE.SRGBColorSpace;
+    this.room = buildRoom(this.scene, this.renderer, this.high);
+    this.room.idleMat.map = this.idleTex;
+
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.high ? 4 : 2 }));
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.5, 1.0);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.controls(onFloor);
+    this.last = performance.now(); this.slowTime = 0;
     this.renderer.setAnimationLoop((t) => this.frame(t));
   }
 
-  build() {
-    const s = this.scene, M = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e ?? 0 });
-    const box = (m, w, h, d, x, y, z, parent = s) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); parent.add(o); return o; };
-    s.add(new THREE.HemisphereLight('#ffe2c4', '#5a2230', 1.5));
-    const key = new THREE.DirectionalLight('#fff1dc', 1.6); key.position.set(3, 9, 12); s.add(key);
-    this.spots = ['#ff4358', '#3fe0bd', '#ffc83d'].map((c) => { const l = new THREE.PointLight(c, 40, 14, 1.6); s.add(l); return l; });
-
-    box(M('#3a161c'), 60, 40, 0.4, 0, 14, WALL_Z - 0.35);
-    box(M('#1c0d10'), 60, 0.2, 40, 0, -0.12, 8);
-    // Vách ốp hai bên màn chiếu
-    const panel = M('#54202a');
-    for (let i = 0; i < 12; i++) for (const d of [-1, 1]) box(panel, 0.9, 30, 0.16, d * (0.6 + i * 1.2), 15, WALL_Z - 0.1);
-
-    // Sân khấu
-    box(M('#6b2530'), STAGE.w, STAGE.h, STAGE.z1 - STAGE.z0, 0, STAGE.h / 2, (STAGE.z0 + STAGE.z1) / 2);
-    box(M('#c98a4b'), STAGE.w, 0.06, STAGE.z1 - STAGE.z0, 0, STAGE.h, (STAGE.z0 + STAGE.z1) / 2);
-    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial(), 24);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 24; i++) { this.bulbs.setMatrixAt(i, m4.makeTranslation(-STAGE.w / 2 + 0.15 + i * (STAGE.w - 0.3) / 23, STAGE.h - 0.2, STAGE.z1 + 0.04)); this.bulbs.setColorAt(i, new THREE.Color('#ffc83d')); }
-    s.add(this.bulbs);
-    for (const d of [-1, 1]) box(M('#8a3440'), 0.9, 0.4, 0.5, d * 2.6, 0.2, STAGE.z1 + 0.25);
-
-    // Loa và bàn DJ
-    this.cones = [];
-    const dark = M('#231215'), cone = M('#4a2a2e'), ring = M('#ffc83d', '#3a2600');
-    for (const d of [-1, 1]) {
-      box(dark, 1.3, 2.7, 1.1, d * 4.5, 1.35, -6.8);
-      for (const [y, r] of [[0.75, 0.48], [1.75, 0.36], [2.35, 0.18]]) {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.55, 0.12, 24), cone); c.rotation.x = Math.PI / 2; c.position.set(d * 4.5, y, -6.22); s.add(c);
-        const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 8, 28), ring); t.position.set(d * 4.5, y, -6.18); s.add(t);
-        this.cones.push(c);
+  /** Kéo để xoay, lăn chuột hoặc chụm hai ngón để phóng, chạm sàn để đi. */
+  controls(onFloor) {
+    const c = this.canvas, v = this.view, touches = new Map();
+    let moved = 0, pinch = 0;
+    c.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 1) moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => {
+      const p = touches.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p[0], dy = e.clientY - p[1]; touches.set(e.pointerId, [e.clientX, e.clientY]);
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) v.toDist = clamp(v.toDist * pinch / d, 0.72, 1.12);
+        pinch = d; moved = 99; return;
       }
-    }
-
-    // Sàn đèn
-    const nx = 11, nz = 9;
-    this.tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.94, 0.1, 0.94), new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0 }), nx * nz);
-    this.tilePos = [];
-    for (let i = 0; i < nx * nz; i++) {
-      const x = (i % nx) - 5, z = Math.floor(i / nx) - 4.1;
-      this.tilePos.push([x, z]);
-      this.tiles.setMatrixAt(i, m4.makeTranslation(x, -0.05, z + 0.4)); this.tiles.setColorAt(i, new THREE.Color('#fff'));
-    }
-    s.add(this.tiles);
-
-    // Khung màn chiếu, chỉnh kích thước theo khung YouTube
-    this.frameMat = new THREE.MeshBasicMaterial({ color: '#ffc83d' });
-    this.frameMesh = box(this.frameMat, 1, 1, 0.1, 0, 0, WALL_Z - 0.05);
-    this.idle = document.createElement('canvas'); this.idle.width = 960; this.idle.height = 540;
-    this.idleTex = new THREE.CanvasTexture(this.idle); this.idleTex.colorSpace = THREE.SRGBColorSpace;
-    this.idleMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.idleTex }));
-    s.add(this.idleMesh);
-
-    // Đèn quét
-    const beamGeo = new THREE.ConeGeometry(0.9, 12, 24, 1, true); beamGeo.translate(0, -6, 0);
-    this.beams = ['#ff4358', '#3fe0bd', '#ffc83d', '#ff8a3c'].map((c, i) => {
-      const b = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      b.position.set((i - 1.5) * 3.4, 9, -4); s.add(b); return b;
+      if (moved < 6) return;
+      v.toYaw = clamp(v.toYaw - dx * 0.0035, -0.42, 0.42); v.toPitch = clamp(v.toPitch + dy * 0.003, 0.0, 0.36);
     });
-    this.spot = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    this.spot.position.set(0, 11.5, -6.3); this.spot.visible = false; s.add(this.spot);
+    const up = (e) => {
+      if (!touches.delete(e.pointerId)) return;
+      pinch = 0;
+      if (e.type !== 'pointerup' || moved > 6) return;
+      const r = c.getBoundingClientRect(), ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera);
+      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      if (hit && Math.abs(hit.x) < 6 && hit.z > STAGE.z1 && hit.z < 6) onFloor(clamp(hit.x, -FLOOR.x, FLOOR.x), clamp(hit.z, FLOOR.zMin, FLOOR.zMax));
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', (e) => { e.preventDefault(); v.toDist = clamp(v.toDist * Math.exp(e.deltaY * 0.0008), 0.72, 1.12); }, { passive: false });
   }
 
-  /** Xếp cảnh theo khung vẽ; trả về vị trí khung YouTube tính bằng pixel. */
+  /** Khung hẹp hoặc thấp: video nằm riêng phía trên, cảnh 3D ở dưới. Khung rộng: video nằm trên màn chiếu 3D. */
   layout(W, H) {
-    if (!W || !H) return null;
-    const wide = W > H * 1.1, margin = wide ? 16 : 0;
-    // Trình phát YouTube tối thiểu 200x200 px
-    let sh = Math.min((W - margin * 2) * 9 / 16, Math.max(200, H * (wide ? 0.5 : 0.56)));
-    sh = Math.max(200, Math.round(sh));
-    const sw = Math.min(W, Math.round(sh * 16 / 9)), left = Math.round((W - sw) / 2), top = margin;
-    const rest = Math.max(90, H - top - sh);
-    const mag = wide ? 1.55 : 1.3;            // hàng trước to hơn tường sau bao nhiêu
-    const px = Math.min(W / 2 / (5.7 * mag), rest / (GAP + 4.2));   // pixel cho 1 đơn vị ở tường sau
-    const depth = FRONT_Z - WALL_Z, dist = depth * mag / (mag - 1);
-    const camY = (rest - GAP * px - 6) / (px * (mag - 1));
-    const horizon = top + sh + (GAP - camY) * px;
-    const near = 1, far = dist + 40, k = near / dist / px, P = this.camera;
-    P.position.set(0, camY, WALL_Z + dist);
-    P.projectionMatrix.makePerspective(-W / 2 * k, W / 2 * k, horizon * k, (horizon - H) * k, near, far, P.coordinateSystem, P.reversedDepth);
-    P.projectionMatrixInverse.copy(P.projectionMatrix).invert();
-    this.renderer.setSize(W, H, false);
-    const u = sw / px, v = sh / px, y = GAP + v / 2;
-    this.frameMesh.scale.set(u + 0.24, v + 0.24, 1); this.frameMesh.position.y = y;
-    this.idleMesh.scale.set(u, v, 1); this.idleMesh.position.set(0, y, WALL_Z + 0.001);
-    this.labelScale = Math.max(1, 34 / px);   // chữ tên vẫn đọc được trên điện thoại
-    for (const p of this.people.values()) this.sizeLabels(p);
-    return { left, top, width: sw, height: sh };
+    if (!W || !H) return;
+    const s = this.screen.style;
+    this.docked = W < H * 1.05 || H < 560;
+    let top = 0;
+    this.box = [W, H];
+    s.transform = '';
+    if (this.docked && this.playing) {
+      // Trình phát YouTube tối thiểu 200x200 px
+      const h = Math.max(200, Math.min(W * 9 / 16, H * 0.56)), w = Math.min(W, h * 16 / 9);
+      Object.assign(s, { left: (W - w) / 2 + 'px', top: '0', width: w + 'px', height: h + 'px' });
+      top = Math.round(h);
+    } else Object.assign(s, { left: '0', top: '0', width: PX.w + 'px', height: PX.h + 'px' });
+    this.canvas.style.top = top + 'px';
+    const h = Math.max(60, H - top);
+    this.W = W; this.H = h;
+    this.canvas.style.height = h + 'px';
+    this.resize();
+    this.room.bigMesh.visible = this.docked && this.playing;
+  }
+  resize() {
+    const r = Math.min(devicePixelRatio, this.high ? 2 : 1.5) * (this.weak ? 0.7 : 1);
+    this.renderer.setPixelRatio(r); this.composer.setPixelRatio(r);
+    this.renderer.setSize(this.W, this.H, false); this.composer.setSize(this.W, this.H);
+    this.view.dirty = true;
+  }
+
+  aim(dt) {
+    const v = this.view, k = Math.min(1, dt * 9);
+    const near = Math.abs(v.toYaw - v.yaw) + Math.abs(v.toPitch - v.pitch) + Math.abs(v.toDist - v.dist) < 1e-4;
+    if (near && !v.dirty) return;
+    v.dirty = false;
+    v.yaw += (v.toYaw - v.yaw) * k; v.pitch += (v.toPitch - v.pitch) * k; v.dist += (v.toDist - v.dist) * k;
+    const C = this.camera, a = this.W / this.H;
+    C.aspect = a; C.fov = this.docked ? (a < 1.7 ? 46 : 40) : 50;
+    const T = this.docked ? new THREE.Vector3(0, 1.7, -3) : new THREE.Vector3(0, 3.35, -3.5);
+    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * v.dist, p = v.pitch + (this.docked ? 0.2 : 0);
+    C.position.set(T.x + Math.sin(v.yaw) * Math.cos(p) * d, T.y + Math.sin(p) * d, T.z + Math.cos(v.yaw) * Math.cos(p) * d);
+    C.position.x = clamp(C.position.x, -ROOM.x + 0.6, ROOM.x - 0.6); C.position.z = Math.min(C.position.z, ROOM.z1 - 0.3);
+    C.lookAt(T); C.updateProjectionMatrix(); C.updateMatrixWorld();
+    if (!this.docked) this.pinScreen();
+  }
+
+  /** Uốn khung HTML khớp bốn góc màn chiếu bằng đúng ma trận của máy quay. */
+  pinScreen() {
+    const S = SCREEN, C = this.camera, m = (...a) => new THREE.Matrix4().set(...a);
+    const model = m(S.w / PX.w, 0, 0, -S.w / 2, 0, -S.h / PX.h, 0, S.y + S.h / 2, 0, 0, 1, S.z + 0.01, 0, 0, 0, 1);
+    const port = m(this.W / 2, 0, 0, this.W / 2, 0, -this.H / 2, 0, this.H / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    const M = port.multiply(C.projectionMatrix).multiply(C.matrixWorldInverse).multiply(model), k = 1 / M.elements[15];
+    this.screen.style.transform = `matrix3d(${M.elements.map((x) => +(x * k).toFixed(9)).join(',')})`;
+  }
+
+  setPlaying(on) {
+    if (on === this.playing) return;
+    this.playing = on;
+    if (this.box) this.layout(...this.box);
   }
 
   setIdle(lines) {
     const g = this.idle.getContext('2d');
-    g.fillStyle = '#4a1019'; g.fillRect(0, 0, 960, 540);
-    g.fillStyle = '#ffc83d'; g.textAlign = 'center';
+    g.fillStyle = '#12071f'; g.fillRect(0, 0, 960, 540);
+    g.fillStyle = '#ff5fd2'; g.textAlign = 'center';
     g.font = '64px Bungee, "Be Vietnam Pro", sans-serif'; g.fillText(lines[0], 480, 265, 900);
-    g.fillStyle = '#fff3e4'; g.font = '600 34px "Be Vietnam Pro", sans-serif'; g.fillText(lines[1], 480, 335, 900);
+    g.fillStyle = '#efe6ff'; g.font = '600 34px "Be Vietnam Pro", sans-serif'; g.fillText(lines[1], 480, 335, 900);
     this.idleTex.needsUpdate = true;
   }
 
@@ -147,7 +159,7 @@ export class Scene {
     if (p.name !== u.name) {
       p.name = u.name;
       if (p.label) this.dropSprite(p, 'label');
-      p.label = textSprite(u.name, { color: me ? '#ffc83d' : '#fff3e4', back: 'rgba(22,11,13,.72)' });
+      p.label = textSprite(u.name, { color: me ? '#ff8adf' : '#ffffff', back: 'rgba(11,6,20,.7)' });
       p.rig.root.add(p.label); this.sizeLabels(p);
     }
   }
@@ -163,20 +175,20 @@ export class Scene {
     if (!p) return;
     this.dropSprite(p, 'bubble');
     const chars = [...text];
-    p.bubble = textSprite(chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text, { color: '#1d0d08', back: '#fff3e4', wrap: 340 });
+    p.bubble = textSprite(chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text, { color: '#160a26', back: '#ffffff', wrap: 340 });
     p.bubble.renderOrder = 11; p.bubbleUntil = performance.now() + 5000 + chars.length * 40;
     p.rig.root.add(p.bubble); this.sizeLabels(p);
   }
   dropSprite(p, key) { const o = p[key]; if (o) { p.rig.root.remove(o); o.material.map.dispose(); o.material.dispose(); p[key] = null; } }
   sizeLabels(p) {
-    const k = 0.0088 * (this.labelScale ?? 1), H = 1.62;
+    const k = 0.0062 * (this.docked ? 1.35 : 1), H = 1.62;
     if (p.label) { p.label.scale.set(p.label.userData.w * k, p.label.userData.h * k, 1); p.label.center.set(0.5, 0); p.label.position.y = H; }
     if (p.bubble) {
       const h = p.bubble.userData.h * k;
       p.bubble.scale.set(p.bubble.userData.w * k, h, 1);
       // Trên sân khấu thì bong bóng nằm bên cạnh, để không khuất sau màn chiếu
       if (p.id === this.performer) { p.bubble.center.set(0, 0.5); p.bubble.position.set(0.7, 1.0, 0); }
-      else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.36 * (this.labelScale ?? 1), 0); }
+      else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.24 * (this.docked ? 1.35 : 1), 0); }
     }
   }
   setPerformer(id) {
@@ -187,11 +199,15 @@ export class Scene {
 
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
+    if (!this.W || document.body.classList.contains('outside')) return;
+    // Máy yếu: bỏ phản chiếu sàn, giảm độ phân giải
+    this.slowTime = dt > 0.03 ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
+    if (this.slowTime > 2.5 && !this.weak) { this.weak = true; this.room.dullFloor(); this.resize(); }
+    this.aim(dt);
     const beat = (this.clock() / 60000 * BPM) % 100000, slow = calm.matches ? 0.15 : 1;
-    const lit = this.playing ? 1 : 0.45;
     for (const p of this.people.values()) {
       const r = p.rig.root, up = p.id === this.performer;
-      const tx = up ? 0 : p.x, tz = up ? -6.3 : p.z, ty = r.position.z < STAGE.z1 + 0.2 ? STAGE.h + 0.03 : 0;
+      const tx = up ? 0.6 : p.x, tz = up ? STAGE.spot : p.z, ty = r.position.z < STAGE.z1 + 0.2 ? STAGE.h + 0.03 : 0;
       const dx = tx - r.position.x, dz = tz - r.position.z, far = Math.hypot(dx, dz), walking = far > 0.05;
       if (walking) { const step = Math.min(1, (up || r.position.y > 0.1 ? 5 : 3) * dt / far); r.position.x += dx * step; r.position.z += dz * step; }
       r.position.y += (ty - r.position.y) * Math.min(1, dt * 14);
@@ -200,28 +216,10 @@ export class Scene {
       poseDancer(p.rig, p.dance, beat, walking, Math.min(1, dt * 18));
       if (p.bubble && t > p.bubbleUntil) this.dropSprite(p, 'bubble');
     }
-    // Màu sàn chuyển mềm, không nháy gắt
-    const c = new THREE.Color(), w = beat * slow;
-    for (let i = 0; i < this.tilePos.length; i++) {
-      const [x, z] = this.tilePos[i], wave = Math.sin(x * 0.7 + w * 0.8) + Math.sin(z * 0.8 - w * 0.6);
-      const pick = PALETTE[((Math.round(wave * 1.5 + x + z * 2) % 4) + 4) % 4];
-      c.copy(pick).multiplyScalar(lit * (0.42 + 0.3 * (0.5 + 0.5 * Math.sin(wave * 2 + w * Math.PI / 2))));
-      this.tiles.setColorAt(i, c);
-    }
-    this.tiles.instanceColor.needsUpdate = true;
-    for (let i = 0; i < 24; i++) this.bulbs.setColorAt(i, c.set('#ffc83d').multiplyScalar(0.55 + 0.45 * Math.sin(i * 0.8 - w * Math.PI / 2)));
-    this.bulbs.instanceColor.needsUpdate = true;
-    this.spots.forEach((l, i) => { const a = w * 0.35 + i * 2.1; l.position.set(Math.sin(a) * 4, 2.6, Math.cos(a) * 3); l.intensity = 40 * lit; });
-    this.beams.forEach((b, i) => { b.rotation.z = Math.sin(w * 0.4 + i * 1.7) * 0.45; b.rotation.x = -0.25 + Math.cos(w * 0.3 + i) * 0.2; b.material.opacity = 0.1 * lit; });
-    this.spot.visible = this.performer !== null;
-    const thump = this.playing ? 1 + 0.06 * (1 - Math.abs(Math.sin(beat * Math.PI))) : 1;
-    for (const o of this.cones) o.scale.set(thump, 1, thump);
-    this.renderer.render(this.scene, this.camera);
+    this.room.tick(beat, beat * slow, this.playing ? 1 : 0.5, this.performer !== null);
+    this.composer.render(dt);
   }
 }
-
-const PALETTE = ['#ff4358', '#3fe0bd', '#ffc83d', '#ff8a3c'].map((c) => new THREE.Color(c));
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function textSprite(text, { color, back, wrap = 400 }) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 24px "Be Vietnam Pro", system-ui, sans-serif', S = 2;

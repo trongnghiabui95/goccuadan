@@ -16,7 +16,7 @@ test('máy chủ phục vụ vũ trường, hai game cũ và link cũ', async ()
     const home = await (await fetch(base + '/')).text();
     assert.match(home, /<title>Vũ Trường/);
     assert.match(home, /strict-origin-when-cross-origin/);   // YouTube báo lỗi 153 nếu thiếu Referer
-    for (const f of ['/js/main.js', '/style.css', '/vendor/three/three.module.js']) assert.equal((await fetch(base + f)).status, 200, f);
+    for (const f of ['/js/main.js', '/style.css', '/vendor/three/build/three.module.js', '/vendor/three/examples/jsm/objects/Reflector.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
     const links = [...home.match(/<nav id="games"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(links, ['nha-hang-vui-vai/', 'nuoi-ca/']);

@@ -25,7 +25,7 @@ const geo = {
   shadow: new THREE.CircleGeometry(0.42, 20),
 };
 const mats = new Map();
-const mat = (c) => mats.get(c) ?? mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
+const mat = (c) => mats.get(c) ?? mats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })).get(c);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, depthWrite: false });
 
 let faceMat;
