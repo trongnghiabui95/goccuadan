@@ -2,7 +2,7 @@
 
 Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiểu nhân vật, rồi cùng nhảy và nghe nhạc YouTube.
 
-- **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
+- **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Máy tính và điện thoại dọc: video nằm trên màn chiếu trong sàn; điện thoại nằm ngang: video ở khung riêng phía trên vì không đủ chỗ. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
 - **Đăng ký bài hát**: nhập tên bài (lấy clip nhạc đầu tiên trên YouTube) hoặc dán link, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
 - **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
 - **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
