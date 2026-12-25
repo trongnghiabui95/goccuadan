@@ -31,10 +31,19 @@ ol{list-style:none;margin:0;padding:0}
 #dances button[aria-checked=true]{background:var(--mint);color:var(--ink)}
 
 #skills{display:flex;flex-wrap:wrap;gap:6px;flex:1}
-#skills button{background:var(--gold);color:var(--ink);font-weight:700;padding:0 13px;position:relative;overflow:hidden}
-#skills button:disabled{opacity:1;background:var(--velvet2);color:var(--dim)}
-#skills button:disabled::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--gold);transform-origin:0 0;animation:rest 2.6s linear both}
-@keyframes rest{from{transform:scaleX(0)}}
+/* Nút chiêu: lúc hồi thì vùng tối quét theo kim đồng hồ, số giây hiện trong ô biểu tượng */
+@property --turn{syntax:"<angle>";inherits:true;initial-value:360deg}
+#skills button{--c:var(--gold);display:flex;align-items:center;gap:8px;padding:0 12px 0 6px;background:var(--velvet2);color:var(--text);font-weight:700;position:relative;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}
+#skills i{position:relative;font-style:normal;flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--c);color:var(--ink);overflow:hidden}
+#skills svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#skills b{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #000,0 0 2px #000}
+#skills .cool{animation:turn var(--rest) linear both;box-shadow:none;cursor:default}
+#skills .cool span{color:var(--dim)}
+#skills .cool i::after{content:"";position:absolute;inset:0;background:conic-gradient(transparent var(--turn),rgba(11,6,20,.8) 0)}
+#skills .cool b{z-index:1}
+#skills .ready{animation:ready .5s ease-out}
+@keyframes turn{from{--turn:0deg}to{--turn:360deg}}
+@keyframes ready{from{box-shadow:0 0 0 0 var(--c),inset 0 0 0 30px color-mix(in srgb,var(--c) 60%,transparent)}to{box-shadow:0 0 0 10px transparent,inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}}
 #skill-btn{display:none;flex:none;background:var(--gold);color:var(--ink);padding:0 12px}
 #dance-box{display:none;flex:1;min-width:0;align-items:center;gap:8px;min-height:44px;padding-left:14px;border-radius:10px;background:var(--mint);color:var(--ink);font-weight:600}
 #dance-pick{flex:1;min-width:0;min-height:44px;border:0;padding:0 10px 0 0;background:none;color:var(--ink);font:inherit;font-weight:700}
@@ -43,8 +52,8 @@ ol{list-style:none;margin:0;padding:0}
   /* Bảng kỹ năng mở ra ở mép dưới sàn nhảy, thấp hơn video nên không đè lên trình phát */
   #moves{position:relative}#stage-btn{padding:0 12px}
   #skills{display:none;position:absolute;left:8px;right:8px;bottom:100%;max-width:none;padding:6px;border-radius:12px 12px 0 0;background:rgba(11,6,20,.8)}
-  #skills.open{display:grid;grid-template-columns:repeat(3,1fr)}#skills button{padding:0 4px;min-width:0}}
-@media(max-height:520px) and (orientation:landscape){#skills.open{grid-template-columns:repeat(6,1fr)}#skills button{font-size:13px}}
+  #skills.open{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+  #skills button{flex-direction:column;justify-content:center;gap:3px;padding:5px 0;min-width:0;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap;line-height:1.1;box-shadow:none;background:none}#skills i{width:38px;height:38px}}
 
 #side{grid-area:side;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--velvet);border-left:1px solid var(--line)}
 #tabs{display:none}

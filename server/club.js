@@ -1,8 +1,9 @@
 // Luật của vũ trường, không dính tới mạng để kiểm thử được:
 // người trong phòng, chat, hàng chờ bài hát, vote bỏ bài, lượt lên sân khấu.
 
+import { skillOf } from '../public/js/skills.js';
+
 export const DANCES = ['lac-lu', 'nhun-nhay', 'tinh-cam', 'sanh-dieu', 'chat-choi', 'boc-lua', 'quay', 'tinh-nghich', 'tau-hai', 'quyen-ru'];
-export const SKILLS = ['xoay', 'bat-nhay', 'lon-nhao', 'luot-lui', 'gio-tay', 'song-tay'];
 export const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 export const LIMITS = {
   people: 60, name: 20, chat: 200, history: 50,
@@ -12,7 +13,7 @@ export const LIMITS = {
   startWaitMs: 45_000,     // chờ người đầu tiên phát được bài (có thể đang xem quảng cáo)
   errorWaitMs: 5_000,      // có người báo lỗi mà không ai phát được thì bỏ bài
   unknownMs: 600_000,      // bài không rõ độ dài
-  skillMs: 2_500,          // nghỉ giữa hai lần tung kỹ năng
+  skillSlackMs: 400,       // mạng lúc nhanh lúc chậm: cho tung sớm hơn giờ hồi chiêu một chút
   comboMs: 4_000,          // nhiều người tung kỹ năng trong khoảng này thì thành combo
   emptyMs: 120_000,        // phòng trống lâu thì dọn nhạc
 };
@@ -209,10 +210,12 @@ export class Club {
         this.moved.add(user);
         return;
       case 'skill': {
-        const now = this.now();
-        if (!SKILLS.includes(msg.skill) || now - (this.skills.get(user.id) ?? -Infinity) < LIMITS.skillMs) return;
-        for (const [id, at] of this.skills) if (now - at > LIMITS.comboMs) this.skills.delete(id);
-        this.skills.set(user.id, now);
+        // Mỗi kỹ năng hồi riêng; đang diễn dở thì chưa tung chiêu khác được
+        const now = this.now() + LIMITS.skillSlackMs, S = skillOf(msg.skill), rest = user.rest ??= {};
+        if (!S || now < (rest[S[0]] ?? 0) || now < (rest.any ?? 0)) return;
+        rest[S[0]] = this.now() + S[3] * 1000; rest.any = this.now() + S[2] * 1000;
+        for (const [id, at] of this.skills) if (this.now() - at > LIMITS.comboMs) this.skills.delete(id);
+        this.skills.set(user.id, this.now());
         return this.broadcast({ type: 'skill', id: user.id, skill: msg.skill, combo: this.skills.size });
       }
       case 'song-add': return this.addSong(user, msg.link);

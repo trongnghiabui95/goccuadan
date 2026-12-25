@@ -5,9 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SKILLS, dropDancer, lookColor, makeDancer, makeMarks, poseDancer, setDetail } from './dancer.js';
+import { dropDancer, lookColor, makeDancer, makeMarks, poseDancer, setDetail } from './dancer.js';
 import { buildFish } from './fish.js';
+import { buildFx } from './fx.js';
 import { ROOM, SCREEN, STAGE, buildRoom } from './room.js';
+import { skillOf } from './skills.js';
 
 const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 const BPM = 120;
@@ -34,7 +36,7 @@ export class Scene {
     this.idle = document.createElement('canvas'); this.idle.width = 960; this.idle.height = 540;
     this.idleTex = new THREE.CanvasTexture(this.idle); this.idleTex.colorSpace = THREE.SRGBColorSpace;
     this.room = buildRoom(this.scene, this.renderer, this.high);
-    this.room.idleMat.map = this.idleTex; this.room.idleMat.transparent = true;
+    this.room.idleMat.map = this.idleTex; this.room.idleMat.transparent = true; this.room.idleMat.depthTest = false;
 
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.high ? 4 : 2 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -45,11 +47,7 @@ export class Scene {
     this.fish = buildFish(this.scene, this.high); this.swim = true;
     this.marks = makeMarks(128); this.scene.add(...this.marks.meshes);
     this.frustum = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), 1.4); this.count = 0; this.sorted = 0;
-    this.waves = Array.from({ length: 10 }, () => {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      m.visible = false; this.scene.add(m); return m;
-    });
-    this.nextWave = 0; this.party = 0;
+    this.fx = buildFx(this.scene, this.high); this.party = 0;
     this.controls(onFloor);
     this.last = performance.now(); this.slowTime = 0; this.quality = 1; this.born = this.last;
     if (!this.high) this.room.dullFloor();      // điện thoại: bỏ phản chiếu sàn, để dành sức cho độ nét và video
@@ -160,7 +158,7 @@ export class Scene {
     const left = -this.W / 2 * u, top = SCREEN.y + SCREEN.h / 2 + R.y * u, bottom = top - this.H * u;
     // Độ cao máy quay: đủ thấp để thấy chân nhân vật của mình, đủ cao để đầu không khuất sau video
     const f = clamp(((me ? D + SCREEN.z - me.z : 0) || D * 0.6) / D, 0.2, 0.92), feet = me && me.y > 0.3 ? me.y : 0;
-    const low = (2.25 / f - 3.1) / (1 / f - 1), high = (feet - 0.12 - bottom * f) / (1 - f);
+    const low = (2.25 / f - 3.1) / (1 / f - 1), high = (feet - 0.12 - (bottom + (this.cover ?? 0) * u) * f) / (1 - f);   // cover: số px bảng chiêu che ở mép dưới
     const y0 = Math.max(0.6, Math.min(Math.max(2.1 + v.pitch * 6, feet ? 0 : low), high));
     this.eye = (this.eye ?? y0) + (y0 - (this.eye ?? y0)) * Math.min(1, dt * 4);
     const x = clamp(this.side + v.yaw * 14, -7.5, 7.5), y = this.eye, z = SCREEN.z + D;
@@ -195,7 +193,7 @@ export class Scene {
 
   setPlaying(on) {
     if (on === this.playing) return;
-    this.playing = on;
+    this.playing = on; this.room.idleMat.depthTest = on;       // chưa có nhạc thì chữ nổi lên trên cá
     if (this.box) this.layout(...this.box);
   }
 
@@ -233,7 +231,7 @@ export class Scene {
     const p = this.people.get(id);
     if (!p) return;
     this.dropSprite(p, 'label'); this.dropSprite(p, 'bubble');
-    dropDancer(p.rig); this.scene.remove(p.rig.root); this.people.delete(id);
+    this.fx.drop(p.rig.root); dropDancer(p.rig); this.scene.remove(p.rig.root); this.people.delete(id);
   }
   clearPeople() { for (const id of [...this.people.keys()]) this.removePerson(id); }
   say(id, text) {
@@ -247,13 +245,12 @@ export class Scene {
   }
   /** Ai đó tung kỹ năng; từ 3 người cùng lúc trở lên thì cả phòng nổ đèn. */
   skill(id, name, combo) {
-    const p = this.people.get(id), S = SKILLS.find((s) => s[0] === name);
+    const p = this.people.get(id), S = skillOf(name);
     if (!p || !S) return;
     p.skill = { id: name, t: 0, end: S[2] };
     this.fish.flare(combo);
     if (calm.matches) return;
-    const w = this.waves[this.nextWave++ % this.waves.length], r = p.rig.root.position;
-    w.position.set(r.x, r.y + 0.03, r.z); w.material.color.set(p.color).multiplyScalar(2); w.userData.t = 0; w.visible = true;
+    this.fx.cast(p.rig.root, name);
     if (combo >= 3) {
       this.party = 1;
       if (this.comboText) { this.scene.remove(this.comboText); this.comboText.material.map.dispose(); this.comboText.material.dispose(); }
@@ -263,7 +260,7 @@ export class Scene {
     }
   }
   effects(dt) {
-    for (const w of this.waves) if (w.visible) { const t = w.userData.t += dt / 0.7; w.visible = t < 1; w.scale.setScalar(0.4 + 2.2 * Math.sqrt(t)); w.material.opacity = Math.max(0, 1 - t); }
+    this.fx.tick(dt, this.H, this.renderer.getPixelRatio());
     this.party = Math.max(0, this.party - dt / 2.5);
     if (this.comboText) { this.comboText.material.opacity = Math.min(1, this.party * 3); this.comboText.visible = this.party > 0; }
   }
@@ -303,7 +300,7 @@ export class Scene {
     if (!this.W || document.body.classList.contains('outside')) return;
     // Máy yếu: bỏ phản chiếu sàn, rồi giảm dần độ phân giải. Vài giây đầu còn đang tải nên không tính.
     if (t - this.born > 6000) this.slowTime = dt > (this.high ? 0.03 : 0.048) ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
-    if (this.slowTime > 2.5 && this.quality > 0.6) { this.slowTime = 0; this.quality *= 0.8; if (this.quality < 0.7) this.swim = false;   /* vẫn chậm thì cất cá đi */ this.room.dullFloor(); this.resize(); }
+    if (this.slowTime > 2.5 && this.quality > 0.6) { this.slowTime = 0; this.quality *= 0.8; if (this.quality < 0.7) { this.swim = false; this.fx.lighten(); }   /* vẫn chậm thì cất cá, bớt hạt */ this.room.dullFloor(); this.resize(); }
     this.aim(dt);
     const now = this.clock(), beat = (now / 60000 * BPM) % 100000, sec = now / 1000 % 1e6, slow = calm.matches ? 0.15 : 1;
     if (t - this.sorted > 500) { this.sorted = t; this.rank(); }
@@ -332,7 +329,7 @@ export class Scene {
     }
     this.marks.draw(marks); this.effects(dt);
     this.fish.tick({ on: this.swim, t: now / 1000 % 14400 * (calm.matches ? 0.25 : 1), dt, beat, video: this.playing, phone: this.window, still: calm.matches, height: this.H, ratio: this.renderer.getPixelRatio() });
-    this.room.tick(beat, beat * slow, (this.playing ? 1 : 0.5) + 0.9 * this.party, this.performer !== null);
+    this.room.tick(beat, beat * slow, (this.playing ? 1 : 0.5) + 0.6 * this.party, this.performer !== null);
     this.composer.render(dt);
   }
 }
