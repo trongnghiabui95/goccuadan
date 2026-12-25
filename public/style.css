@@ -29,14 +29,20 @@ ol{list-style:none;margin:0;padding:0}
 @media(min-width:861px){#dances{flex-wrap:wrap}}
 #dances button[aria-checked=true]{background:var(--mint);color:var(--ink)}
 
+#dance-box{display:none;flex:1;min-width:0;align-items:center;gap:8px;min-height:44px;padding-left:14px;border-radius:10px;background:var(--mint);color:var(--ink);font-weight:600}
+#dance-pick{flex:1;min-width:0;min-height:44px;border:0;padding:0 10px 0 0;background:none;color:var(--ink);font:inherit;font-weight:700}
+#dance-pick option{background:var(--velvet2);color:var(--text)}
+@media(max-width:860px),(max-height:520px){#dances{display:none}#dance-box{display:flex}}
+
 #side{grid-area:side;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--velvet);border-left:1px solid var(--line)}
 #tabs{display:none}
 #music{display:flex;flex-direction:column;gap:10px;padding:16px;flex:0 1 auto;max-height:58%;min-height:0;border-bottom:1px solid var(--line)}
 #now p{margin:0}
 #now-title{font-weight:700;font-size:18px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #now-by,#queue small{color:var(--dim);font-size:14px}
-#now-bar{display:flex;gap:8px;margin-top:10px}
-#unblock{background:var(--gold);color:var(--ink)}
+#now-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+#video-state{color:var(--dim);font-size:14px}
+#unblock,#reload{background:var(--gold);color:var(--ink)}
 #skip.on{background:var(--red);color:var(--ink)}
 #add label{display:block;font-weight:700;margin-bottom:6px}
 #add button,#say button{background:var(--gold);color:var(--ink);flex:none}
@@ -82,7 +88,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 @media(max-height:620px) and (min-width:561px){#door{padding-top:70px;gap:12px}#door h1{font-size:30px}#door h1 br{display:none}}
 
 @media(max-width:860px) and (orientation:portrait){
-  #club{grid-template:"scene" minmax(0,1.5fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
+  #club{grid-template:"scene" minmax(min(400px,100dvh - 215px),2fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
   #moves{padding:8px 10px}
   #side{border-left:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   #tabs{display:flex;flex:none}
@@ -90,6 +96,9 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
   #tabs button[aria-selected=true]{color:var(--text);box-shadow:inset 0 -3px var(--gold)}
   #unread{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:var(--ink);font-size:13px;line-height:20px}
   #music,#talk{flex:1;max-height:none;border:0;padding:10px 12px}
+  #now-title{font-size:16px;-webkit-line-clamp:1}
+  #now-bar{margin-top:6px}
+  #add label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #music{overflow-y:auto}
   #queue{overflow:visible}
   #talk h2{display:none}

@@ -41,7 +41,8 @@ export class Scene {
     this.composer.addPass(new OutputPass());
 
     this.controls(onFloor);
-    this.last = performance.now(); this.slowTime = 0;
+    this.last = performance.now(); this.slowTime = 0; this.quality = 1; this.born = this.last;
+    if (!this.high) this.room.dullFloor();      // điện thoại: bỏ phản chiếu sàn, để dành sức cho độ nét và video
     this.renderer.setAnimationLoop((t) => this.frame(t));
   }
 
@@ -56,7 +57,7 @@ export class Scene {
       moved += Math.abs(dx) + Math.abs(dy);
       if (touches.size === 2) {
         const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) v.toDist = clamp(v.toDist * pinch / d, 0.72, 1.12);
+        if (pinch) v.toDist = clamp(v.toDist * pinch / d, 0.72, this.docked ? 2 : 1.12);
         pinch = d; moved = 99; return;
       }
       if (moved < 6) return;
@@ -72,18 +73,30 @@ export class Scene {
       if (hit && Math.abs(hit.x) < 6 && hit.z > STAGE.z1 && hit.z < 6) onFloor(clamp(hit.x, -FLOOR.x, FLOOR.x), clamp(hit.z, FLOOR.zMin, FLOOR.zMax));
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', (e) => { e.preventDefault(); v.toDist = clamp(v.toDist * Math.exp(e.deltaY * 0.0008), 0.72, 1.12); }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); v.toDist = clamp(v.toDist * Math.exp(e.deltaY * 0.0008), 0.72, this.docked ? 2 : 1.12); }, { passive: false });
   }
 
-  /** Khung hẹp hoặc thấp: video nằm riêng phía trên, cảnh 3D ở dưới. Khung rộng: video nằm trên màn chiếu 3D. */
+  /**
+   * Khung rộng: video uốn theo màn chiếu 3D. Khung dọc (điện thoại): cũng nằm trên màn chiếu, máy quay
+   * nhìn qua "khung cửa sổ" cố định nên màn chiếu luôn là hình chữ nhật đứng yên, đủ to theo quy định của YouTube.
+   * Khung quá thấp (điện thoại nằm ngang): không đủ chỗ cho cả hai, video nằm riêng phía trên.
+   */
   layout(W, H) {
     if (!W || !H) return;
     const s = this.screen.style;
-    this.docked = W < H * 1.05 || H < 560;
+    const tall = W < H * 1.05;
+    // Máy quay không lùi quá mức làm trình phát thấp hơn 200 px; phải lại gần quá thì dùng kiểu khung dọc
+    this.far = Math.min(1.12, (SCREEN.h * H / (2 * Math.tan(25 * Math.PI / 180) * 212) - 5.8) / Math.max(13.2, 18.5 * H / W));
+    this.window = (tall || (H >= 560 && this.far < 0.72)) && H >= 340 && W >= 300;
+    this.docked = !this.window && (tall || H < 560);
     let top = 0;
     this.box = [W, H];
     s.transform = '';
-    if (this.docked && this.playing) {
+    if (this.window) {
+      const w = Math.min(W, Math.max(356, Math.min(W * 0.95, H * 0.9))), h = Math.max(200, w * 9 / 16), y = Math.min(14, H * 0.03);
+      this.rect = { x: (W - w) / 2, y, w, h };
+      Object.assign(s, { left: this.rect.x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    } else if (this.docked && this.playing) {
       // Trình phát YouTube tối thiểu 200x200 px
       const h = Math.max(200, Math.min(W * 9 / 16, H * 0.56)), w = Math.min(W, h * 16 / 9);
       Object.assign(s, { left: (W - w) / 2 + 'px', top: '0', width: w + 'px', height: h + 'px' });
@@ -95,16 +108,24 @@ export class Scene {
     this.canvas.style.height = h + 'px';
     this.resize();
     this.room.bigMesh.visible = this.docked && this.playing;
+    // Máy quay gần thì tia đèn và quầng sáng phủ trắng cảnh, nên giảm bớt
+    const near = this.docked || this.window;
+    this.room.haze = near ? 0.45 : 1; this.bloom.strength = near ? 0.12 : 0.38; this.bloom.radius = near ? 0.15 : 0.5;
+    this.tag = this.window ? 1.6 : this.docked ? 1.35 : 1;       // cỡ chữ tên
+    for (const p of this.people.values()) this.sizeLabels(p);
   }
   resize() {
-    const r = Math.min(devicePixelRatio, this.high ? 2 : 1.5) * (this.weak ? 0.7 : 1);
+    const r = Math.min(devicePixelRatio, 2) * this.quality;
     this.renderer.setPixelRatio(r); this.composer.setPixelRatio(r);
     this.renderer.setSize(this.W, this.H, false); this.composer.setSize(this.W, this.H);
+    if (!this.high) this.bloom.setSize(this.W * r / 2, this.H * r / 2);
     this.view.dirty = true;
   }
 
   aim(dt) {
     const v = this.view, k = Math.min(1, dt * 9);
+    if (this.window) return this.lookThrough(dt);
+    if (this.docked) return this.follow(dt);
     const near = Math.abs(v.toYaw - v.yaw) + Math.abs(v.toPitch - v.pitch) + Math.abs(v.toDist - v.dist) < 1e-4;
     if (near && !v.dirty) return;
     v.dirty = false;
@@ -112,11 +133,44 @@ export class Scene {
     const C = this.camera, a = this.W / this.H;
     C.aspect = a; C.fov = this.docked ? (a < 1.7 ? 46 : 40) : 50;
     const T = this.docked ? new THREE.Vector3(0, 1.7, -3) : new THREE.Vector3(0, 3.35, -3.5);
-    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * v.dist, p = v.pitch + (this.docked ? 0.2 : 0);
+    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * Math.min(v.dist, this.far), p = v.pitch + (this.docked ? 0.2 : 0);
     C.position.set(T.x + Math.sin(v.yaw) * Math.cos(p) * d, T.y + Math.sin(p) * d, T.z + Math.cos(v.yaw) * Math.cos(p) * d);
     C.position.x = clamp(C.position.x, -ROOM.x + 0.6, ROOM.x - 0.6); C.position.z = Math.min(C.position.z, ROOM.z1 - 0.3);
     C.lookAt(T); C.updateProjectionMatrix(); C.updateMatrixWorld();
     if (!this.docked) this.pinScreen();
+  }
+
+  /** Điện thoại dọc: máy quay lách ngang theo nhân vật của mình, khung nhìn khoá vào mặt phẳng màn chiếu. */
+  lookThrough(dt) {
+    const v = this.view, k = Math.min(1, dt * 6), C = this.camera, R = this.rect, me = this.people.get(this.me)?.rig.root.position;
+    v.yaw += (v.toYaw - v.yaw) * k; v.pitch += (v.toPitch - v.pitch) * k; v.dist += (v.toDist - v.dist) * k;
+    this.side = (this.side ?? 0) + ((me?.x ?? 0) * 1.35 - (this.side ?? 0)) * Math.min(1, dt * 2.5);
+    const u = SCREEN.w / R.w, D = 30 * Math.min(1, v.dist);                       // u: đơn vị cảnh trên mỗi px ở mặt màn chiếu
+    const left = -this.W / 2 * u, top = SCREEN.y + SCREEN.h / 2 + R.y * u, bottom = top - this.H * u;
+    // Độ cao máy quay: đủ thấp để thấy chân nhân vật của mình, đủ cao để đầu không khuất sau video
+    const f = clamp(((me ? D + SCREEN.z - me.z : 0) || D * 0.6) / D, 0.2, 0.92), feet = me && me.y > 0.3 ? me.y : 0;
+    const low = (2.25 / f - 3.1) / (1 / f - 1), high = (feet - 0.12 - bottom * f) / (1 - f);
+    const y0 = Math.max(0.6, Math.min(Math.max(2.1 + v.pitch * 6, feet ? 0 : low), high));
+    this.eye = (this.eye ?? y0) + (y0 - (this.eye ?? y0)) * Math.min(1, dt * 4);
+    const x = clamp(this.side + v.yaw * 14, -7.5, 7.5), y = this.eye, z = SCREEN.z + D;
+    // Máy quay có thể đứng sau tường cuối phòng: mặt cắt gần đặt ngay trước tường để nhìn xuyên qua
+    const near = Math.max(C.near, z - ROOM.z1 + 0.3), n = near / D;
+    C.position.set(x, y, z); C.rotation.set(0, 0, 0); C.updateMatrixWorld();
+    C.projectionMatrix.makePerspective((left - x) * n, (-left - x) * n, (top - y) * n, (bottom - y) * n, near, C.far);
+    C.projectionMatrixInverse.copy(C.projectionMatrix).invert();
+  }
+
+  /** Màn hình nhỏ: máy quay đứng gần và đi theo nhân vật của mình. */
+  follow(dt) {
+    const v = this.view, k = Math.min(1, dt * 9), C = this.camera, a = this.W / this.H, me = this.people.get(this.me)?.rig.root.position;
+    v.yaw += (v.toYaw - v.yaw) * k; v.pitch += (v.toPitch - v.pitch) * k; v.dist += (v.toDist - v.dist) * k;
+    const want = new THREE.Vector3((me?.x ?? 0) * 0.85, 1.15 + (me?.y ?? 0), me?.z ?? 0);
+    if (this.at) this.at.lerp(want, Math.min(1, dt * 3)); else if (me) this.at = want.clone();
+    const T = this.at ?? want, d = Math.max(5.2, 6.4 / a) * v.dist, p = v.pitch + 0.16;
+    C.aspect = a; C.fov = 40;
+    C.position.set(T.x + Math.sin(v.yaw) * Math.cos(p) * d, T.y + Math.sin(p) * d, T.z + Math.cos(v.yaw) * Math.cos(p) * d);
+    C.position.x = clamp(C.position.x, -ROOM.x + 0.6, ROOM.x - 0.6); C.position.z = Math.min(C.position.z, ROOM.z1 - 0.3);
+    C.lookAt(T); C.updateProjectionMatrix(); C.updateMatrixWorld();
   }
 
   /** Uốn khung HTML khớp bốn góc màn chiếu bằng đúng ma trận của máy quay. */
@@ -145,6 +199,7 @@ export class Scene {
 
   // ---- người ----
   setPerson(u, me) {
+    if (me) this.me = u.id;
     let p = this.people.get(u.id);
     if (p && p.look !== u.look) { this.removePerson(u.id); p = null; }
     if (!p) {
@@ -181,14 +236,14 @@ export class Scene {
   }
   dropSprite(p, key) { const o = p[key]; if (o) { p.rig.root.remove(o); o.material.map.dispose(); o.material.dispose(); p[key] = null; } }
   sizeLabels(p) {
-    const k = 0.0062 * (this.docked ? 1.35 : 1), H = 1.93;
+    const up = this.window && p.id === this.performer, k = 0.0062 * (up ? 1.25 : this.tag ?? 1), H = up ? 1.86 : 1.93;   // trên sân khấu: tên thấp và nhỏ hơn để khỏi khuất sau video
     if (p.label) { p.label.scale.set(p.label.userData.w * k, p.label.userData.h * k, 1); p.label.center.set(0.5, 0); p.label.position.y = H; }
     if (p.bubble) {
       const h = p.bubble.userData.h * k;
       p.bubble.scale.set(p.bubble.userData.w * k, h, 1);
       // Trên sân khấu thì bong bóng nằm bên cạnh, để không khuất sau màn chiếu
       if (p.id === this.performer) { p.bubble.center.set(0, 0.5); p.bubble.position.set(0.7, 1.2, 0); }
-      else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.24 * (this.docked ? 1.35 : 1), 0); }
+      else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.24 * (this.tag ?? 1), 0); }
     }
   }
   setPerformer(id) {
@@ -198,11 +253,12 @@ export class Scene {
   }
 
   frame(t) {
+    if (!this.high && t - this.last < 28) return;           // điện thoại: tối đa khoảng 30 hình một giây
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     if (!this.W || document.body.classList.contains('outside')) return;
-    // Máy yếu: bỏ phản chiếu sàn, giảm độ phân giải
-    this.slowTime = dt > 0.03 ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
-    if (this.slowTime > 2.5 && !this.weak) { this.weak = true; this.room.dullFloor(); this.resize(); }
+    // Máy yếu: bỏ phản chiếu sàn, rồi giảm dần độ phân giải. Vài giây đầu còn đang tải nên không tính.
+    if (t - this.born > 6000) this.slowTime = dt > (this.high ? 0.03 : 0.048) ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
+    if (this.slowTime > 2.5 && this.quality > 0.6) { this.slowTime = 0; this.quality *= 0.8; this.room.dullFloor(); this.resize(); }
     this.aim(dt);
     const now = this.clock(), beat = (now / 60000 * BPM) % 100000, sec = now / 1000 % 1e6, slow = calm.matches ? 0.15 : 1;
     for (const p of this.people.values()) {
@@ -214,6 +270,7 @@ export class Scene {
       const want = walking ? Math.atan2(dx, dz) : up ? 0 : p.face;
       r.rotation.y += Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)) * Math.min(1, dt * 10);
       poseDancer(p.rig, p.dance, sec, walking, dt);
+      if (this.docked && p.label) p.label.visible = r.position.distanceTo(this.camera.position) > 3.6;   // sát máy quay thì tên to che hết cảnh
       if (p.bubble && t > p.bubbleUntil) this.dropSprite(p, 'bubble');
     }
     this.room.tick(beat, beat * slow, this.playing ? 1 : 0.5, this.performer !== null);
