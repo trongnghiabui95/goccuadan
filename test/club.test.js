@@ -167,3 +167,17 @@ test('đi lại và đổi điệu được gộp chung một tin mỗi nhịp',
   assert.deepEqual(sent[0].u[0], [a.id, 2.12, 1, 'lac-lu']);
   assert.equal(sent[0].u[1][3], 'quay');
 });
+
+test('kỹ năng: có thời gian nghỉ, nhiều người cùng tung thì thành combo', () => {
+  const { club, clock, enter } = setup();
+  const a = enter('A'), b = enter('B'), c = enter('C');
+  const got = () => a.inbox.filter((m) => m.type === 'skill');
+  club.message(a.user, { type: 'skill', skill: 'xoay' }); club.message(a.user, { type: 'skill', skill: 'xoay' });
+  club.message(b.user, { type: 'skill', skill: 'bay-len-troi' });
+  assert.equal(got().length, 1);
+  club.message(b.user, { type: 'skill', skill: 'lon-nhao' }); club.message(c.user, { type: 'skill', skill: 'xoay' });
+  assert.deepEqual(got().map((m) => m.combo), [1, 2, 3]);
+  clock.t += LIMITS.comboMs + 1;
+  club.message(a.user, { type: 'skill', skill: 'xoay' });
+  assert.equal(got().at(-1).combo, 1);
+});
