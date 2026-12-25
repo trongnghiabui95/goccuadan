@@ -88,7 +88,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 @media(max-height:620px) and (min-width:561px){#door{padding-top:70px;gap:12px}#door h1{font-size:30px}#door h1 br{display:none}}
 
 @media(max-width:860px) and (orientation:portrait){
-  #club{grid-template:"scene" minmax(0,2fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
+  #club{grid-template:"scene" minmax(min(400px,100dvh - 215px),2fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
   #moves{padding:8px 10px}
   #side{border-left:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   #tabs{display:flex;flex:none}

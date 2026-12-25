@@ -85,13 +85,15 @@ export class Scene {
     if (!W || !H) return;
     const s = this.screen.style;
     const tall = W < H * 1.05;
-    this.window = tall && H >= 340 && W >= 300;
+    // Máy quay không lùi quá mức làm trình phát thấp hơn 200 px; phải lại gần quá thì dùng kiểu khung dọc
+    this.far = Math.min(1.12, (SCREEN.h * H / (2 * Math.tan(25 * Math.PI / 180) * 212) - 5.8) / Math.max(13.2, 18.5 * H / W));
+    this.window = (tall || (H >= 560 && this.far < 0.72)) && H >= 340 && W >= 300;
     this.docked = !this.window && (tall || H < 560);
     let top = 0;
     this.box = [W, H];
     s.transform = '';
     if (this.window) {
-      const w = Math.min(W, Math.max(356, W * 0.95)), h = Math.max(200, w * 9 / 16), y = Math.min(14, H * 0.03);
+      const w = Math.min(W, Math.max(356, Math.min(W * 0.95, H * 0.9))), h = Math.max(200, w * 9 / 16), y = Math.min(14, H * 0.03);
       this.rect = { x: (W - w) / 2, y, w, h };
       Object.assign(s, { left: this.rect.x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     } else if (this.docked && this.playing) {
@@ -131,7 +133,7 @@ export class Scene {
     const C = this.camera, a = this.W / this.H;
     C.aspect = a; C.fov = this.docked ? (a < 1.7 ? 46 : 40) : 50;
     const T = this.docked ? new THREE.Vector3(0, 1.7, -3) : new THREE.Vector3(0, 3.35, -3.5);
-    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * v.dist, p = v.pitch + (this.docked ? 0.2 : 0);
+    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * Math.min(v.dist, this.far), p = v.pitch + (this.docked ? 0.2 : 0);
     C.position.set(T.x + Math.sin(v.yaw) * Math.cos(p) * d, T.y + Math.sin(p) * d, T.z + Math.cos(v.yaw) * Math.cos(p) * d);
     C.position.x = clamp(C.position.x, -ROOM.x + 0.6, ROOM.x - 0.6); C.position.z = Math.min(C.position.z, ROOM.z1 - 0.3);
     C.lookAt(T); C.updateProjectionMatrix(); C.updateMatrixWorld();
@@ -143,11 +145,18 @@ export class Scene {
     const v = this.view, k = Math.min(1, dt * 6), C = this.camera, R = this.rect, me = this.people.get(this.me)?.rig.root.position;
     v.yaw += (v.toYaw - v.yaw) * k; v.pitch += (v.toPitch - v.pitch) * k; v.dist += (v.toDist - v.dist) * k;
     this.side = (this.side ?? 0) + ((me?.x ?? 0) * 1.35 - (this.side ?? 0)) * Math.min(1, dt * 2.5);
-    const u = SCREEN.w / R.w, D = 22 * Math.min(1, v.dist), n = C.near / D;       // u: đơn vị cảnh trên mỗi px ở mặt màn chiếu
-    const x = clamp(this.side + v.yaw * 14, -7.5, 7.5), y = 2.1 + v.pitch * 6;
-    const left = -this.W / 2 * u, top = SCREEN.y + SCREEN.h / 2 + R.y * u;
-    C.position.set(x, y, SCREEN.z + D); C.rotation.set(0, 0, 0); C.updateMatrixWorld();
-    C.projectionMatrix.makePerspective((left - x) * n, (-left - x) * n, (top - y) * n, (top - this.H * u - y) * n, C.near, C.far);
+    const u = SCREEN.w / R.w, D = 30 * Math.min(1, v.dist);                       // u: đơn vị cảnh trên mỗi px ở mặt màn chiếu
+    const left = -this.W / 2 * u, top = SCREEN.y + SCREEN.h / 2 + R.y * u, bottom = top - this.H * u;
+    // Độ cao máy quay: đủ thấp để thấy chân nhân vật của mình, đủ cao để đầu không khuất sau video
+    const f = clamp(((me ? D + SCREEN.z - me.z : 0) || D * 0.6) / D, 0.2, 0.92), feet = me && me.y > 0.3 ? me.y : 0;
+    const low = (2.25 / f - 3.1) / (1 / f - 1), high = (feet - 0.12 - bottom * f) / (1 - f);
+    const y0 = Math.max(0.6, Math.min(Math.max(2.1 + v.pitch * 6, feet ? 0 : low), high));
+    this.eye = (this.eye ?? y0) + (y0 - (this.eye ?? y0)) * Math.min(1, dt * 4);
+    const x = clamp(this.side + v.yaw * 14, -7.5, 7.5), y = this.eye, z = SCREEN.z + D;
+    // Máy quay có thể đứng sau tường cuối phòng: mặt cắt gần đặt ngay trước tường để nhìn xuyên qua
+    const near = Math.max(C.near, z - ROOM.z1 + 0.3), n = near / D;
+    C.position.set(x, y, z); C.rotation.set(0, 0, 0); C.updateMatrixWorld();
+    C.projectionMatrix.makePerspective((left - x) * n, (-left - x) * n, (top - y) * n, (bottom - y) * n, near, C.far);
     C.projectionMatrixInverse.copy(C.projectionMatrix).invert();
   }
 
