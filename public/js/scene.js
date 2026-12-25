@@ -5,13 +5,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dropDancer, makeDancer, poseDancer } from './dancer.js';
+import { SKILLS, dropDancer, lookColor, makeDancer, makeMarks, poseDancer, setDetail } from './dancer.js';
 import { ROOM, SCREEN, STAGE, buildRoom } from './room.js';
 
 const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 const BPM = 120;
 const PX = { w: 960, h: 540 };                // cỡ gốc của khung YouTube trước khi uốn theo góc nhìn
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const PV = new THREE.Matrix4();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Scene {
@@ -40,6 +41,13 @@ export class Scene {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
+    this.marks = makeMarks(128); this.scene.add(...this.marks.meshes);
+    this.frustum = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), 1.4); this.count = 0; this.sorted = 0;
+    this.waves = Array.from({ length: 10 }, () => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.visible = false; this.scene.add(m); return m;
+    });
+    this.nextWave = 0; this.party = 0;
     this.controls(onFloor);
     this.last = performance.now(); this.slowTime = 0; this.quality = 1; this.born = this.last;
     if (!this.high) this.room.dullFloor();      // điện thoại: bỏ phản chiếu sàn, để dành sức cho độ nét và video
@@ -203,8 +211,8 @@ export class Scene {
     let p = this.people.get(u.id);
     if (p && p.look !== u.look) { this.removePerson(u.id); p = null; }
     if (!p) {
-      const rig = makeDancer(u.look);
-      p = { rig, look: u.look, face: (u.id * 0.7) % 1 - 0.5, label: null, bubble: null };
+      const rig = makeDancer(u.look, { bare: true, low: !me });
+      p = { rig, look: u.look, color: lookColor(u.look), near: true, face: (u.id * 0.7) % 1 - 0.5, label: null, bubble: null };
       rig.root.position.set(u.x, 0, u.z);
       rig.seed = u.id * 3.7;                   // cùng điệu nhưng không giống hệt nhau từng nhịp
       this.scene.add(rig.root);
@@ -234,6 +242,27 @@ export class Scene {
     p.bubble.renderOrder = 11; p.bubbleUntil = performance.now() + 5000 + chars.length * 40;
     p.rig.root.add(p.bubble); this.sizeLabels(p);
   }
+  /** Ai đó tung kỹ năng; từ 3 người cùng lúc trở lên thì cả phòng nổ đèn. */
+  skill(id, name, combo) {
+    const p = this.people.get(id), S = SKILLS.find((s) => s[0] === name);
+    if (!p || !S) return;
+    p.skill = { id: name, t: 0, end: S[2] };
+    if (calm.matches) return;
+    const w = this.waves[this.nextWave++ % this.waves.length], r = p.rig.root.position;
+    w.position.set(r.x, r.y + 0.03, r.z); w.material.color.set(p.color).multiplyScalar(2); w.userData.t = 0; w.visible = true;
+    if (combo >= 3) {
+      this.party = 1;
+      if (this.comboText) { this.scene.remove(this.comboText); this.comboText.material.map.dispose(); this.comboText.material.dispose(); }
+      const o = this.comboText = textSprite(`COMBO x${combo}`, { color: '#ffe36b', back: 'rgba(11,6,20,.75)' });
+      const k = 0.012 + Math.min(10, combo) * 0.0006; o.scale.set(o.userData.w * k, o.userData.h * k, 1); o.position.set(0, 2.45, STAGE.z1 + 0.2);
+      this.scene.add(o);
+    }
+  }
+  effects(dt) {
+    for (const w of this.waves) if (w.visible) { const t = w.userData.t += dt / 0.7; w.visible = t < 1; w.scale.setScalar(0.4 + 2.2 * Math.sqrt(t)); w.material.opacity = Math.max(0, 1 - t); }
+    this.party = Math.max(0, this.party - dt / 2.5);
+    if (this.comboText) { this.comboText.material.opacity = Math.min(1, this.party * 3); this.comboText.visible = this.party > 0; }
+  }
   dropSprite(p, key) { const o = p[key]; if (o) { p.rig.root.remove(o); o.material.map.dispose(); o.material.dispose(); p[key] = null; } }
   sizeLabels(p) {
     const up = this.window && p.id === this.performer, k = 0.0062 * (up ? 1.25 : this.tag ?? 1), H = up ? 1.86 : 1.93;   // trên sân khấu: tên thấp và nhỏ hơn để khỏi khuất sau video
@@ -252,6 +281,18 @@ export class Scene {
     for (const k of [old, id]) { const p = this.people.get(k); if (p) this.sizeLabels(p); }
   }
 
+  /** Ai gần máy quay thì dùng mô hình đủ chi tiết, còn lại dùng bản nhẹ. Mình và người trên sân khấu luôn đủ. */
+  rank() {
+    const eye = this.camera.position, full = this.high ? 10 : 2;
+    const list = [...this.people.values()].map((p) => ({ p, d: p.rig.root.position.distanceTo(eye) - (p.rig.low === false ? 0.8 : 0) + (p.rig.root.visible ? 0 : 50) })).sort((a, b) => a.d - b.d);
+    list.forEach(({ p }, i) => {
+      const star = p.id === this.me || p.id === this.performer;
+      p.near = star || i < full;
+      p.named = this.high || star || i < 14;               // điện thoại: phòng đông chỉ hiện tên người gần
+      setDetail(p.rig, !p.near);
+    });
+  }
+
   frame(t) {
     if (!this.high && t - this.last < 28) return;           // điện thoại: tối đa khoảng 30 hình một giây
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
@@ -261,6 +302,10 @@ export class Scene {
     if (this.slowTime > 2.5 && this.quality > 0.6) { this.slowTime = 0; this.quality *= 0.8; this.room.dullFloor(); this.resize(); }
     this.aim(dt);
     const now = this.clock(), beat = (now / 60000 * BPM) % 100000, sec = now / 1000 % 1e6, slow = calm.matches ? 0.15 : 1;
+    if (t - this.sorted > 500) { this.sorted = t; this.rank(); }
+    this.frustum.setFromProjectionMatrix(PV.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    this.count++;
+    const marks = [], crowd = this.people.size > 20;
     for (const p of this.people.values()) {
       const r = p.rig.root, up = p.id === this.performer;
       const tx = up ? 0.6 : p.x, tz = up ? STAGE.spot : p.z, ty = r.position.z < STAGE.z1 + 0.2 ? STAGE.h + 0.03 : 0;
@@ -269,11 +314,20 @@ export class Scene {
       r.position.y += (ty - r.position.y) * Math.min(1, dt * 14);
       const want = walking ? Math.atan2(dx, dz) : up ? 0 : p.face;
       r.rotation.y += Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)) * Math.min(1, dt * 10);
-      poseDancer(p.rig, p.dance, sec, walking, dt);
-      if (this.docked && p.label) p.label.visible = r.position.distanceTo(this.camera.position) > 3.6;   // sát máy quay thì tên to che hết cảnh
+      // Ngoài khung hình thì không tính, không vẽ. Phòng đông: người đứng xa cập nhật tư thế cách khung.
+      this.ball.center.set(r.position.x, r.position.y + 1, r.position.z);
+      r.visible = this.frustum.intersectsSphere(this.ball);
+      p.wait = (p.wait ?? 0) + dt;
+      if (r.visible) {
+        marks.push({ x: r.position.x, y: r.position.y, z: r.position.z, color: p.color });
+        if (p.skill || walking || !crowd || p.near || (this.count + p.id) % 2 === 0 || !p.rig.key) { poseDancer(p.rig, p.dance, sec, walking, p.wait, p.skill); p.wait = 0; }
+      }
+      if (p.skill && (p.skill.t += dt) >= p.skill.end) p.skill = null;
+      if (p.label) p.label.visible = p.named !== false && !(this.docked && r.position.distanceTo(this.camera.position) < 3.6);   // sát máy quay thì tên to che hết cảnh
       if (p.bubble && t > p.bubbleUntil) this.dropSprite(p, 'bubble');
     }
-    this.room.tick(beat, beat * slow, this.playing ? 1 : 0.5, this.performer !== null);
+    this.marks.draw(marks); this.effects(dt);
+    this.room.tick(beat, beat * slow, (this.playing ? 1 : 0.5) + 0.9 * this.party, this.performer !== null);
     this.composer.render(dt);
   }
 }

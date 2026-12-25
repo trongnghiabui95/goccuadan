@@ -7,6 +7,7 @@ Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiể
 - **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
 - **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
 - **12 nhân vật người thật** (6 nữ, 6 nam) và **10 điệu nhảy** ghi từ người thật, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
+- **6 kỹ năng nhảy** (xoay vòng, bật nhảy, lộn nhào, lướt lùi, giơ tay, sóng tay): bấm nút hoặc phím 1-6. Từ 3 người cùng tung trong 4 giây thì thành combo, đèn cả phòng bừng lên.
 - Tối đa 60 người. Các con số nằm ở `LIMITS` trong `server/club.js`.
 
 Quảng cáo: video chạy trên máy từng người, theo tài khoản YouTube của chính họ. Trang không chặn quảng cáo và không dùng chung tài khoản. Theo [quy định của YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality), không đặt gì đè lên trình phát và không thu nhỏ dưới 200x200 px.
@@ -20,7 +21,7 @@ Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại
 | `server/youtube.js` | Lấy tên video qua oEmbed, tìm bài theo tên qua YouTube Data API |
 | `public/js/room.js`, `scene.js` | Căn phòng 3D, máy quay, màn chiếu (Three.js) |
 | `public/js/dancer.js` | Nhân vật và điệu nhảy |
-| `public/nguoi/` | Mô hình, ảnh, điệu nhảy đã nén (`-s` là ảnh nhỏ cho điện thoại) |
+| `public/nguoi/` | Mô hình, ảnh, điệu nhảy đã nén (`-s` là ảnh nhỏ cho điện thoại, `-x` là bản nhẹ cho người đứng xa) |
 | `scripts/nhan-vat/` | Script Blender tạo ra `public/nguoi/` từ bộ gốc |
 | `public/js/player.js` | Trình phát YouTube và khớp giờ |
 | `public/js/main.js` | Giao diện và kết nối |

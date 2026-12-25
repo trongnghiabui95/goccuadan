@@ -1,4 +1,4 @@
-import { COLOR_COUNT, DANCES, GENDERS, PEOPLE, lookColor, packLook, peopleOf, unpackLook } from './dancer.js';
+import { COLOR_COUNT, DANCES, GENDERS, PEOPLE, SKILLS, lookColor, packLook, peopleOf, unpackLook } from './dancer.js';
 import { Preview, Scene } from './scene.js';
 import { ScreenPlayer } from './player.js';
 
@@ -123,9 +123,14 @@ function receive(m) {
       return;
     }
     case 'user': return putPerson(m.user);
+    case 'moves':
+      for (const [id, x, z, dance] of m.u) { const u = people.get(id); if (u) { Object.assign(u, { x, z, dance }); scene.setPerson(u, id === me); } }
+      return;
+    case 'skill': return scene.skill(m.id, m.skill, m.combo);
     case 'leave': people.delete(m.id); scene.removePerson(m.id); return countPeople();
     case 'chat': addChat(m); if (m.id) scene.say(m.id, m.text); return;
     case 'music': music = m; return drawMusic();
+    case 'need': if (music) { music.need = m.need; drawMusic(); } return;
     case 'stage': stage = m; scene.setPerformer(m.id); return drawStage();
     case 'song-added': $('link').value = ''; $('add').querySelector('button').disabled = false; return;
     case 'notice': $('add').querySelector('button').disabled = false; return notice(m.text);
@@ -227,12 +232,36 @@ function setDance(id) { dance = id; disk.set('vutruong-dieu', id); send({ type: 
 function drawDances() { $('dance-pick').value = dance; for (const b of $('dances').children) b.setAttribute('aria-checked', b.dataset.id === dance); }
 drawDances();
 
+// Kỹ năng: bấm nút hoặc phím 1-6; nghỉ một chút giữa hai lần
+let rested = 0;
+function doSkill(id) {
+  if (!inside || Date.now() < rested) return;
+  rested = Date.now() + 2600;
+  send({ type: 'skill', skill: id });
+  openSkills(false);                        // điện thoại: đóng bảng để thấy nhân vật diễn
+  const all = [...$('skills').children]; for (const b of all) b.disabled = true;
+  setTimeout(() => { for (const b of all) b.disabled = false; }, 2600);
+}
+SKILLS.forEach(([id, label], i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label; b.title = `Phím ${i + 1}`; b.onclick = () => doSkill(id);
+  $('skills').append(b);
+});
+function openSkills(on) { $('skills').classList.toggle('open', on); $('skill-btn').setAttribute('aria-expanded', on); }
+$('skill-btn').onclick = () => openSkills(!$('skills').classList.contains('open'));
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  const s = SKILLS[e.key - 1]; if (s) doSkill(s[0]);
+});
+
+const small = matchMedia('(max-width:860px), (max-height:520px)');
 function drawStage() {
   const at = stage.line.indexOf(me), on = stage.id === me;
   const left = Math.max(0, Math.ceil((stage.until - serverNow()) / 1000));
   const b = $('stage-btn');
   b.classList.toggle('on', on || at >= 0);
-  b.textContent = on ? (left ? `Xuống sân khấu (${left}s)` : 'Xuống sân khấu')
+  if (small.matches) b.textContent = on ? (left ? `Xuống (${left}s)` : 'Xuống') : at >= 0 ? `Thứ ${at + 1}, huỷ` : stage.line.length ? `Lên sân khấu (${stage.line.length})` : 'Lên sân khấu';
+  else b.textContent = on ? (left ? `Xuống sân khấu (${left}s)` : 'Xuống sân khấu')
     : at >= 0 ? `Bạn thứ ${at + 1}, bấm để huỷ`
     : stage.line.length ? `Xin lên sân khấu (${stage.line.length} chờ)` : 'Xin lên sân khấu';
 }

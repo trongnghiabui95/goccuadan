@@ -2,6 +2,7 @@
 // người trong phòng, chat, hàng chờ bài hát, vote bỏ bài, lượt lên sân khấu.
 
 export const DANCES = ['lac-lu', 'nhun-nhay', 'tinh-cam', 'sanh-dieu', 'chat-choi', 'boc-lua', 'quay', 'tinh-nghich', 'tau-hai', 'quyen-ru'];
+export const SKILLS = ['xoay', 'bat-nhay', 'lon-nhao', 'luot-lui', 'gio-tay', 'song-tay'];
 export const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 export const LIMITS = {
   people: 60, name: 20, chat: 200, history: 50,
@@ -11,6 +12,8 @@ export const LIMITS = {
   startWaitMs: 45_000,     // chờ người đầu tiên phát được bài (có thể đang xem quảng cáo)
   errorWaitMs: 5_000,      // có người báo lỗi mà không ai phát được thì bỏ bài
   unknownMs: 600_000,      // bài không rõ độ dài
+  skillMs: 2_500,          // nghỉ giữa hai lần tung kỹ năng
+  comboMs: 4_000,          // nhiều người tung kỹ năng trong khoảng này thì thành combo
   emptyMs: 120_000,        // phòng trống lâu thì dọn nhạc
 };
 
@@ -55,6 +58,9 @@ export class Club {
     this.song = null;
     this.stage = { id: null, until: 0, line: [] };
     this.nextId = 1;
+    this.moved = new Set();   // ai vừa đi lại hay đổi điệu, gửi gộp trong flush()
+    this.need = 0;
+    this.skills = new Map();  // ai vừa tung kỹ năng, lúc nào
     this.emptySince = null;
   }
 
@@ -72,7 +78,15 @@ export class Club {
     };
   }
   stageState() { return { type: 'stage', t: this.now(), ...this.stage, line: [...this.stage.line] }; }
-  sendMusic() { this.broadcast(this.musicState()); }
+  sendMusic() { const m = this.musicState(); this.need = m.need; this.broadcast(m); }
+  /** Người ra vào chỉ làm đổi số phiếu cần có, không cần gửi lại cả hàng chờ. */
+  sendNeed() { const need = this.votesNeeded(); if (need !== this.need) { this.need = need; this.broadcast({ type: 'need', need }); } }
+  /** Gộp mọi thay đổi vị trí, điệu nhảy trong một nhịp vào một tin: phòng 60 người đỡ hẳn số tin. */
+  flush() {
+    const u = [...this.moved].filter((p) => this.users.has(p.id)).map((p) => [p.id, Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100, p.dance]);
+    this.moved.clear();
+    if (u.length) this.broadcast({ type: 'moves', u });
+  }
   sendStage() { this.broadcast(this.stageState()); }
   say(text) { this.pushChat({ system: true, text }); }
   pushChat(entry) {
@@ -111,7 +125,8 @@ export class Club {
     conn.send({ type: 'welcome', t: this.now(), you: user.id, users: [...this.users.values()].map((u) => this.publicUser(u)), chat: this.chat });
     this.broadcast({ type: 'user', user: this.publicUser(user) }, user);
     if (!back) this.say(`${user.name} vừa vào vũ trường`);
-    this.sendMusic();       // số phiếu cần đổi theo số người
+    conn.send(this.musicState());
+    this.sendNeed();        // số phiếu cần đổi theo số người
     conn.send(this.stageState());
     return user;
   }
@@ -148,7 +163,7 @@ export class Club {
   }
 
   remove(user) {
-    this.users.delete(user.id);
+    this.users.delete(user.id); this.skills.delete(user.id);
     this.broadcast({ type: 'leave', id: user.id });
     this.say(`${user.name} đã về`);
     this.stage.line = this.stage.line.filter((id) => id !== user.id);
@@ -184,14 +199,22 @@ export class Club {
       case 'dance':
         if (DANCES.includes(msg.dance) && msg.dance !== user.dance) {
           user.dance = msg.dance;
-          this.broadcast({ type: 'user', user: this.publicUser(user) });
+          this.moved.add(user);
         }
         return;
       case 'move':
         if (this.stage.id === user.id || !Number.isFinite(msg.x) || !Number.isFinite(msg.z)) return;
         user.x = clamp(msg.x, -FLOOR.x, FLOOR.x);
         user.z = clamp(msg.z, FLOOR.zMin, FLOOR.zMax);
-        return this.broadcast({ type: 'user', user: this.publicUser(user) });
+        this.moved.add(user);
+        return;
+      case 'skill': {
+        const now = this.now();
+        if (!SKILLS.includes(msg.skill) || now - (this.skills.get(user.id) ?? -Infinity) < LIMITS.skillMs) return;
+        for (const [id, at] of this.skills) if (now - at > LIMITS.comboMs) this.skills.delete(id);
+        this.skills.set(user.id, now);
+        return this.broadcast({ type: 'skill', id: user.id, skill: msg.skill, combo: this.skills.size });
+      }
       case 'song-add': return this.addSong(user, msg.link);
       case 'song-remove': return this.removeSong(user, msg.id);
       case 'song-skip': return this.voteSkip(user, msg.id);
