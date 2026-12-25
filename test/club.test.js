@@ -152,3 +152,18 @@ test('tìm bài: nhớ kết quả, báo rõ khi thiếu khoá, hết lượt, k
   await assert.rejects(createSearch({ key: 'k', fetchFn: reply(403, {}) })('x'), /hết lượt/);
   await assert.rejects(createSearch({ key: 'k', fetchFn: reply(200, { items: [] }) })('x'), /Không tìm thấy/);
 });
+
+test('đi lại và đổi điệu được gộp chung một tin mỗi nhịp', () => {
+  const sent = [], conn = { send: (m) => sent.push(m), close() {} };
+  const club = new Club({ lookup: async () => ({ title: 'x' }), search: async () => null });
+  const a = club.join(conn, { name: 'An' }), b = club.join({ send() {}, close() {} }, { name: 'Bình' });
+  sent.length = 0;
+  club.message(a, { type: 'move', x: 1, z: 1 }); club.message(a, { type: 'move', x: 2.123, z: 1 });
+  club.message(b, { type: 'dance', dance: 'quay' });
+  assert.equal(sent.length, 0);
+  club.flush(); club.flush();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'moves');
+  assert.deepEqual(sent[0].u[0], [a.id, 2.12, 1, 'lac-lu']);
+  assert.equal(sent[0].u[1][3], 'quay');
+});

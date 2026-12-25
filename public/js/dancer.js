@@ -53,18 +53,20 @@ const texture = async (file, srgb) => {
   t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
+/** Mô hình đủ chi tiết, hoặc bản nhẹ ("nu1-x") cho người đứng xa: ít tam giác, bỏ khớp ngón tay, một ảnh duy nhất. */
 const loadPerson = once(async (id) => {
-  const J = await joints('');
+  const J = await joints(''), low = id.endsWith('-x');
   const gltf = await new GLTFLoader().loadAsync(new URL(id + '.glb', BASE).href);
-  const names = new Set();
+  const names = new Set(), s = small ? '-s' : '';
   gltf.scene.traverse((o) => { if (o.isMesh) names.add(o.material.name); });
-  const s = small ? '-s' : '';
-  const [map, normalMap, hair] = await Promise.all([texture(`${id}${s}.webp`, true), small ? null : texture(`${id}-n.webp`), names.has('hair') ? texture(`${id}-toc${s}.webp`, true) : null]);
-  const mats = {
-    skin: new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.68 }),
-    hair: hair && new THREE.MeshStandardMaterial({ map: hair, roughness: 0.6, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide }),
-  };
-  gltf.scene.traverse((o) => { if (o.isMesh) { o.material = mats[o.material.name]; o.castShadow = true; o.frustumCulled = false; } });
+  const mats = {};
+  if (low) mats.nhe = new THREE.MeshStandardMaterial({ map: await texture(`${id}.webp`, true), roughness: 0.66, alphaTest: 0.45, alphaToCoverage: true });
+  else {
+    const [map, normalMap, hair] = await Promise.all([texture(`${id}${s}.webp`, true), small ? null : texture(`${id}-n.webp`), names.has('hair') ? texture(`${id}-toc${s}.webp`, true) : null]);
+    mats.skin = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.68 });
+    mats.hair = hair && new THREE.MeshStandardMaterial({ map: hair, roughness: 0.6, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide });
+  }
+  gltf.scene.traverse((o) => { if (o.isMesh) { o.material = mats[o.material.name]; o.castShadow = !low; o.frustumCulled = false; } });
   const bones = J.bones.map((n) => gltf.scene.getObjectByName(n));
   return { scene: gltf.scene, J, hip: bones[0].position.y, walk: walkCycle(bones, J) };
 });
@@ -73,7 +75,8 @@ const loadPerson = once(async (id) => {
 function walkCycle(bones, J) {
   const n = 20, B = bones.length, q = new Float32Array(n * B * 4), p = new Float32Array(n * 3), { sin, cos, max } = Math;
   bones[0].updateWorldMatrix(true, true);
-  const rest = bones.map((b) => b.getWorldQuaternion(new THREE.Quaternion())), at = bones.map((b) => b.getWorldPosition(new THREE.Vector3()));
+  // bản nhẹ thiếu khớp ngón tay: để góc 0, không ai dùng tới
+  const rest = bones.map((b) => b ? b.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion()), at = bones.map((b) => b && b.getWorldPosition(new THREE.Vector3()));
   const id = (name) => J.bones.indexOf(name), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
   const turn = (axis, a) => new THREE.Quaternion().setFromAxisAngle(axis, a);
   const drop = {};                                         // góc hạ tay từ tư thế dang xuống sát người
@@ -106,46 +109,93 @@ const blobMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opaci
 const ringMats = new Map();
 const ringMat = (c) => ringMats.get(c) ?? ringMats.set(c, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false })).get(c);
 
-export function makeDancer(look) {
-  const root = new THREE.Group(), d = { root, bones: null, seed: 0, key: '', fade: 1 };
-  for (const [g, m, y] of [[blobGeo, blobMat, 0.012], [ringGeo, ringMat(lookColor(look)), 0.016]]) {
+/** bare: không kèm bóng và vòng sáng (phòng đông thì vẽ gộp ở scene.js). */
+export function makeDancer(look, { bare = false, low = false } = {}) {
+  const root = new THREE.Group(), d = { root, look, model: null, seed: 0, key: '', fade: 1, low: null, now: null };
+  if (!bare) for (const [g, m, y] of [[blobGeo, blobMat, 0.012], [ringGeo, ringMat(lookColor(look)), 0.016]]) {
     const o = new THREE.Mesh(g, m); o.rotation.x = -Math.PI / 2; o.position.y = y; root.add(o);
   }
-  d.ready = loadPerson(PEOPLE[unpackLook(look).person][0]).then((P) => {
-    if (d.gone) return;
-    const body = clone(P.scene);
-    d.bones = P.J.bones.map((n) => body.getObjectByName(n)); d.hip = P.hip; d.walk = P.walk;
-    d.from = new Float32Array(d.bones.length * 4); d.now = new Float32Array(d.bones.length * 4); d.fromP = d.nowP = [0, 1, 0];
-    root.add(body);
-  }).catch((e) => console.warn('Không tải được nhân vật', e));
+  d.ready = setDetail(d, low);
   return d;
 }
+
+/** Đổi giữa bản đủ và bản nhẹ; bản cũ vẫn nhảy cho tới khi bản mới tải xong. */
+export async function setDetail(d, low) {
+  if (d.low === low) return;
+  d.low = low;
+  let P;
+  try { P = await loadPerson(PEOPLE[unpackLook(d.look).person][0] + (low ? '-x' : '')); } catch (e) { if (d.low === low) d.low = null; return console.warn('Không tải được nhân vật', e); }
+  if (d.gone || d.low !== low) return;
+  const body = clone(P.scene), bones = [], index = [], skins = [];
+  P.J.bones.forEach((n, i) => { const b = body.getObjectByName(n); if (b) { bones.push(b); index.push(i); } });
+  body.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+  // Da và tóc dùng chung một bộ xương; chỉ tính lại khi tư thế đổi
+  const sk = skins[0].skeleton, update = sk.update;
+  for (const o of skins) if (o !== skins[0]) { o.skeleton.dispose(); o.skeleton = sk; }
+  const m = { body, bones, index, sk, hip: P.hip, walk: P.walk, dirty: true };
+  sk.update = () => { if (m.dirty) { m.dirty = false; update.call(sk); } };
+  body.updateMatrixWorld = () => {};                       // tự cập nhật trong poseDancer, khỏi duyệt mọi khớp mỗi khung hình
+  if (!d.now) { d.now = P.walk.q.slice(0, P.J.bones.length * 4); d.from = d.now.slice(); d.nowP = [0, 1, 0]; d.fromP = d.nowP; }
+  dropModel(d);
+  d.model = m; d.root.add(body);
+}
+function dropModel(d) { if (d.model) { d.root.remove(d.model.body); d.model.sk.dispose(); d.model = null; } }
+
 /** Bỏ nhân vật: mô hình và ảnh dùng chung nên giữ lại, chỉ xoá phần riêng. */
-export function dropDancer(d) {
-  d.gone = true;
-  d.root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
+export function dropDancer(d) { d.gone = true; dropModel(d); }
+
+/** Trộn hai góc xoay gần nhau: cộng thẳng rồi chuẩn hoá, nhanh hơn slerp mà mắt không thấy khác. */
+function mix(out, o, a, i, b, j, k) {
+  const s = a[i] * b[j] + a[i + 1] * b[j + 1] + a[i + 2] * b[j + 2] + a[i + 3] * b[j + 3] < 0 ? -k : k, h = 1 - k;
+  const x = a[i] * h + b[j] * s, y = a[i + 1] * h + b[j + 1] * s, z = a[i + 2] * h + b[j + 2] * s, w = a[i + 3] * h + b[j + 3] * s;
+  const n = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+  out[o] = x * n; out[o + 1] = y * n; out[o + 2] = z * n; out[o + 3] = w * n;
 }
 
-const A = new THREE.Quaternion(), F = new THREE.Quaternion();
 /** Đặt tư thế ở giây t. Đổi điệu thì chuyển dần trong một phần ba giây. */
 export function poseDancer(d, dance, t, walking, dt) {
-  if (!d.bones) return;
-  let key = walking ? 'di' : dance, M = walking ? d.walk : moves[dance];
+  const m = d.model;
+  if (!m) return;
+  let key = walking ? 'di' : dance, M = walking ? m.walk : moves[dance];
   if (!M) {                                                // điệu chưa tải xong: giữ điệu cũ
     loadMove(dance).catch(() => {});
-    if (moves[d.key]) { key = d.key; M = moves[key]; } else { key = 'cho'; M = d.walk; t = 0; }
+    if (moves[d.key]) { key = d.key; M = moves[key]; } else { key = 'cho'; M = m.walk; t = 0; }
   }
   if (key !== d.key) { d.from.set(d.now); d.fromP = d.nowP; d.fade = d.key ? 0 : 1; d.key = key; }
   d.fade = Math.min(1, d.fade + dt / 0.35);
-  const w = d.fade * d.fade * (3 - 2 * d.fade), B = d.bones.length * 4;
+  const w = d.fade * d.fade * (3 - 2 * d.fade), B = d.now.length, now = d.now;
   const x = ((t + d.seed) * M.fps) % M.n, f = Math.floor(x), k = x - f, a = f * B, b = ((f + 1) % M.n) * B;
-  for (let i = 0; i < d.bones.length; i++) {
-    const j = i * 4, q = d.bones[i].quaternion;
-    q.fromArray(M.q, a + j); q.slerp(A.fromArray(M.q, b + j), k);
-    if (w < 1) q.copy(F.fromArray(d.from, j).slerp(q, w));
-    q.toArray(d.now, j);
+  for (let n = 0; n < m.bones.length; n++) {
+    const j = m.index[n] * 4;
+    mix(now, j, M.q, a + j, M.q, b + j, k);
+    if (w < 1) mix(now, j, d.from, j, now, j, w);
+    m.bones[n].quaternion.set(now[j], now[j + 1], now[j + 2], now[j + 3]);
   }
   const pa = f * 3, pb = ((f + 1) % M.n) * 3;
   d.nowP = [0, 1, 2].map((i) => { const v = M.p[pa + i] + (M.p[pb + i] - M.p[pa + i]) * k; return w < 1 ? d.fromP[i] + (v - d.fromP[i]) * w : v; });
-  d.bones[0].position.set(d.nowP[0] * d.hip, d.nowP[1] * d.hip, d.nowP[2] * d.hip);
+  m.bones[0].position.set(d.nowP[0] * m.hip, d.nowP[1] * m.hip, d.nowP[2] * m.hip);
+  d.root.updateWorldMatrix(true, false);
+  THREE.Object3D.prototype.updateMatrixWorld.call(m.body, true);
+  m.dirty = true;
+}
+
+/** Bóng và vòng sáng dưới chân của cả phòng, vẽ gộp hai lần thay vì hai lần mỗi người. */
+export function makeMarks(max) {
+  const flat = (g) => g.clone().rotateX(-Math.PI / 2);
+  const blob = new THREE.InstancedMesh(flat(blobGeo), blobMat, max), ring = new THREE.InstancedMesh(flat(ringGeo), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false }), max);
+  const M = new THREE.Matrix4(), C = new THREE.Color();
+  for (const o of [blob, ring]) { o.frustumCulled = false; o.count = 0; o.setColorAt(0, C); }
+  return {
+    meshes: [blob, ring],
+    draw(list) {
+      let n = 0;
+      for (const { x, y, z, color } of list) {
+        if (n === max) break;
+        blob.setMatrixAt(n, M.makeTranslation(x, y + 0.012, z)); ring.setMatrixAt(n, M.makeTranslation(x, y + 0.016, z));
+        ring.setColorAt(n, C.set(color)); blob.setColorAt(n, C.set('#fff')); n++;
+      }
+      blob.count = ring.count = n;
+      for (const o of [blob, ring]) { o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
+    },
+  };
 }

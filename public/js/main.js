@@ -123,9 +123,13 @@ function receive(m) {
       return;
     }
     case 'user': return putPerson(m.user);
+    case 'moves':
+      for (const [id, x, z, dance] of m.u) { const u = people.get(id); if (u) { Object.assign(u, { x, z, dance }); scene.setPerson(u, id === me); } }
+      return;
     case 'leave': people.delete(m.id); scene.removePerson(m.id); return countPeople();
     case 'chat': addChat(m); if (m.id) scene.say(m.id, m.text); return;
     case 'music': music = m; return drawMusic();
+    case 'need': if (music) { music.need = m.need; drawMusic(); } return;
     case 'stage': stage = m; scene.setPerformer(m.id); return drawStage();
     case 'song-added': $('link').value = ''; $('add').querySelector('button').disabled = false; return;
     case 'notice': $('add').querySelector('button').disabled = false; return notice(m.text);

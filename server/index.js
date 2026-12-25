@@ -15,6 +15,8 @@ export function createApp() {
   // Đường dẫn cũ của Nhà Hàng Vui Vãi, giữ lại để link đã chia sẻ vẫn vào được
   app.get(['/quan-may-vui', '/quan-may-vui/'], (_req, res) => res.redirect(302, '/nha-hang-vui-vai/'));
   for (const dir of ['build', 'examples/jsm']) app.use(`/vendor/three/${dir}`, express.static(path.join(root, 'node_modules/three', dir), { maxAge: '1d' }));
+  // Mô hình, ảnh, điệu nhảy ít khi đổi: giữ trong máy người chơi, vào lại khỏi hỏi máy chủ từng tệp
+  app.use('/nguoi', express.static(path.join(root, 'public/nguoi'), { maxAge: '1d' }));
   app.use(express.static(path.join(root, 'public')));
   return app;
 }
@@ -24,11 +26,15 @@ export function startServer(port = Number(process.env.PORT) || 3000, { lookup = 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
   const club = new Club({ lookup, search });
 
+  // Một tin gửi cả phòng chỉ chuyển thành chữ một lần
+  let last = null, text = '';
+  const encode = (msg) => { if (msg !== last) { text = JSON.stringify(msg); last = msg; } return text; };
+
   wss.on('connection', (ws) => {
     let user = null;
     ws.isAlive = true;
     const conn = {
-      send: (msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); },
+      send: (msg) => { if (ws.readyState === 1) ws.send(encode(msg)); },
       close: () => ws.close(),
     };
     const joinTimer = setTimeout(() => { if (!user) ws.close(); }, 10_000);
@@ -45,13 +51,14 @@ export function startServer(port = Number(process.env.PORT) || 3000, { lookup = 
   });
 
   const ticker = setInterval(() => club.tick(), 500);
+  const mover = setInterval(() => club.flush(), 120);
   const ping = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.isAlive) ws.terminate();
       else { ws.isAlive = false; ws.ping(); }
     }
   }, 15_000);
-  server.on('close', () => { clearInterval(ticker); clearInterval(ping); });
+  server.on('close', () => { clearInterval(ticker); clearInterval(mover); clearInterval(ping); });
   const stop = () => { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(); };
 
   return new Promise((resolve) => server.listen(port, () => resolve({ server, club, stop, port: server.address().port })));

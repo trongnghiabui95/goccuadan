@@ -58,7 +58,39 @@ for n in names:
     nb=load(T+'body_normal.tga',512,512); save(np.concatenate([nb,np.full_like(nb,1)*np.array([.5,.5,1,1],np.float32)],1),f'{out}/{n}-n.webp',85)
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=f'{out}/{n}.glb',export_format='GLB',export_materials='EXPORT',export_animations=False,export_skins=True,export_influence_nb=4,export_tangents=False,export_morph=False)
-    P=arm.data.bones['Pelvis']
-    print('#',n,'tris',sum(len(p.vertices)-2 for p in me.data.polygons),'mats',kind,'uv',[round(x,2) for x in lo+hi],'bones',len(arm.data.bones),'cao',round(max(v.co.z for v in me.data.vertices),2),'hông',round(P.head_local.z,3),'glbKB',os.path.getsize(f'{out}/{n}.glb')//1024)
-    q=lambda b:((b.parent.matrix_local.to_3x3().inverted()@b.matrix_local.to_3x3()) if b.parent else b.matrix_local.to_3x3()).to_quaternion()
-    for x in('Pelvis','Spine','L_Clavicle','L_UpperArm','L_Forearm','L_Thigh','L_Calf','R_Foot'): print('#  q',x,[round(v,2) for v in q(arm.data.bones[x])])
+    full=sum(len(p.vertices)-2 for p in me.data.polygons)
+    # Bản nhẹ (-x) cho người đứng xa: khoảng 2.200 tam giác, bỏ khớp ngón tay ngón chân, một vật liệu, một ảnh 3 ô (thân, đầu, tóc)
+    into={}
+    for b in arm.data.bones:
+        if 'Finger' in b.name: into[b.name]=b.name[0]+'_Hand'
+        elif 'Toe' in b.name: into[b.name]=b.name[0]+'_Foot'
+    gi={g.name:g.index for g in me.vertex_groups}
+    for v in me.data.vertices:
+        for g in [(g.group,g.weight) for g in v.groups]:
+            for a,t in into.items():
+                if gi.get(a)==g[0]: me.vertex_groups[t].add([v.index],g[1],'ADD')
+    for a in into:
+        g=me.vertex_groups.get(a)
+        if g: me.vertex_groups.remove(g)
+    bpy.context.view_layer.objects.active=arm; bpy.ops.object.mode_set(mode='EDIT')
+    for a in into: arm.data.edit_bones.remove(arm.data.edit_bones[a])
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uv=me.data.uv_layers.active.data
+    for p in me.data.polygons:
+        for l in p.loop_indices:
+            u=uv[l].uv
+            if p.material_index: u.x=2/3+min(1,max(0,u.x))/3*0.996+0.0006; u.y=min(1,max(0,u.y))
+            else: u.x*=2/3
+        p.material_index=0
+    me.data.materials.clear(); me.data.materials.append(bpy.data.materials.new('nhe'))
+    bpy.context.view_layer.objects.active=me
+    m=me.modifiers.new('d','DECIMATE'); m.ratio=2200/full
+    while me.modifiers[0]!=m: bpy.ops.object.modifier_move_up(modifier='d')
+    bpy.ops.object.modifier_apply(modifier='d')
+    a=[load(T+'body_color.tga',512,512),load(T+'head_color.tga',512,512)]
+    for x in a: x[...,3]=1
+    a.append(load(T+'opacity_color.tga',512,512) if 1 in slot else np.ones((512,512,4),np.float32))
+    save(np.concatenate(a,1),f'{out}/{n}-x.webp',80)
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(filepath=f'{out}/{n}-x.glb',export_format='GLB',export_materials='EXPORT',export_animations=False,export_skins=True,export_influence_nb=4,export_tangents=False,export_morph=False)
+    print('#',n,'đủ',full,'nhẹ',sum(len(p.vertices)-2 for p in me.data.polygons),'khớp',len(arm.data.bones),'KB',os.path.getsize(f'{out}/{n}-x.glb')//1024,os.path.getsize(f'{out}/{n}-x.webp')//1024)

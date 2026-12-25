@@ -55,6 +55,8 @@ export class Club {
     this.song = null;
     this.stage = { id: null, until: 0, line: [] };
     this.nextId = 1;
+    this.moved = new Set();   // ai vừa đi lại hay đổi điệu, gửi gộp trong flush()
+    this.need = 0;
     this.emptySince = null;
   }
 
@@ -72,7 +74,15 @@ export class Club {
     };
   }
   stageState() { return { type: 'stage', t: this.now(), ...this.stage, line: [...this.stage.line] }; }
-  sendMusic() { this.broadcast(this.musicState()); }
+  sendMusic() { const m = this.musicState(); this.need = m.need; this.broadcast(m); }
+  /** Người ra vào chỉ làm đổi số phiếu cần có, không cần gửi lại cả hàng chờ. */
+  sendNeed() { const need = this.votesNeeded(); if (need !== this.need) { this.need = need; this.broadcast({ type: 'need', need }); } }
+  /** Gộp mọi thay đổi vị trí, điệu nhảy trong một nhịp vào một tin: phòng 60 người đỡ hẳn số tin. */
+  flush() {
+    const u = [...this.moved].filter((p) => this.users.has(p.id)).map((p) => [p.id, Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100, p.dance]);
+    this.moved.clear();
+    if (u.length) this.broadcast({ type: 'moves', u });
+  }
   sendStage() { this.broadcast(this.stageState()); }
   say(text) { this.pushChat({ system: true, text }); }
   pushChat(entry) {
@@ -111,7 +121,8 @@ export class Club {
     conn.send({ type: 'welcome', t: this.now(), you: user.id, users: [...this.users.values()].map((u) => this.publicUser(u)), chat: this.chat });
     this.broadcast({ type: 'user', user: this.publicUser(user) }, user);
     if (!back) this.say(`${user.name} vừa vào vũ trường`);
-    this.sendMusic();       // số phiếu cần đổi theo số người
+    conn.send(this.musicState());
+    this.sendNeed();        // số phiếu cần đổi theo số người
     conn.send(this.stageState());
     return user;
   }
@@ -184,14 +195,15 @@ export class Club {
       case 'dance':
         if (DANCES.includes(msg.dance) && msg.dance !== user.dance) {
           user.dance = msg.dance;
-          this.broadcast({ type: 'user', user: this.publicUser(user) });
+          this.moved.add(user);
         }
         return;
       case 'move':
         if (this.stage.id === user.id || !Number.isFinite(msg.x) || !Number.isFinite(msg.z)) return;
         user.x = clamp(msg.x, -FLOOR.x, FLOOR.x);
         user.z = clamp(msg.z, FLOOR.zMin, FLOOR.zMax);
-        return this.broadcast({ type: 'user', user: this.publicUser(user) });
+        this.moved.add(user);
+        return;
       case 'song-add': return this.addSong(user, msg.link);
       case 'song-remove': return this.removeSong(user, msg.id);
       case 'song-skip': return this.voteSkip(user, msg.id);
