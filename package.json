@@ -1,7 +1,7 @@
 {
   "name": "goccuadan",
   "version": "0.1.0",
-  "description": "Trang danh mục các game nhỏ chơi trên trình duyệt",
+  "description": "Vũ trường online: nhảy, chat và nghe nhạc YouTube cùng nhau",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -17,7 +17,9 @@
   },
   "homepage": "https://github.com/trongnghiabui95/goccuadan#readme",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "type": "module",
   "private": true,

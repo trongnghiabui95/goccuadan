@@ -1,13 +1,44 @@
-# goccuadan: trang danh mục game
+# goccuadan: vũ trường online
 
-Trang chủ `public/index.html` liệt kê các game. Mỗi game nằm trong thư mục riêng dưới `public/`:
+Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiểu nhân vật, rồi cùng nhảy và nghe nhạc YouTube.
+
+- **Màn chiếu**: trình phát YouTube chính thức, cả phòng xem cùng một đoạn. Ai bị lệch (quảng cáo, mạng chậm) sẽ được tua cho khớp khi video chính chạy lại.
+- **Đăng ký bài hát**: nhập tên bài (lấy clip nhạc đầu tiên trên YouTube) hoặc dán link, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
+- **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
+- **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
+- **8 điệu nhảy**, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
+- Tối đa 60 người. Các con số nằm ở `LIMITS` trong `server/club.js`.
+
+Quảng cáo: video chạy trên máy từng người, theo tài khoản YouTube của chính họ. Trang không chặn quảng cáo và không dùng chung tài khoản. Theo [quy định của YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality), không đặt gì đè lên trình phát và không thu nhỏ dưới 200x200 px.
+
+Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại hoặc deploy là hàng chờ và chat mất.
+
+| Chỗ | Việc |
+| --- | --- |
+| `server/club.js` | Luật của phòng, không dính tới mạng |
+| `server/index.js` | Trang web và WebSocket `/ws` |
+| `server/youtube.js` | Lấy tên video qua oEmbed, tìm bài theo tên qua YouTube Data API |
+| `public/js/room.js`, `scene.js` | Căn phòng 3D, máy quay, màn chiếu (Three.js) |
+| `public/js/dancer.js` | Nhân vật và điệu nhảy |
+| `public/js/player.js` | Trình phát YouTube và khớp giờ |
+| `public/js/main.js` | Giao diện và kết nối |
+
+## Bật tìm bài theo tên
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com), tạo project, bật **YouTube Data API v3**.
+2. Vào **Credentials → Create credentials → API key**, giới hạn khoá chỉ dùng cho YouTube Data API v3.
+3. Trên Render mở service → **Environment**, thêm biến `YOUTUBE_API_KEY`.
+
+Google cho [100 lượt tìm mỗi ngày](https://developers.google.com/youtube/v3/determine_quota_cost); tên đã tìm rồi không tốn thêm lượt. Không đưa khoá vào mã nguồn. Thiếu khoá thì vẫn dán link được.
+
+## Hai game cũ
+
+Vẫn chơi được, tiến trình đã lưu còn nguyên. Vào từ góc trên của màn hình chọn nhân vật:
 
 - `public/nha-hang-vui-vai/`: Nhà Hàng Vui Vãi
-- `public/nuoi-ca/`: Bể Cá Vui Vãi (sắp ra mắt)
+- `public/nuoi-ca/`: Bể Cá Vui Vãi
 
-Thêm game mới: đặt game vào `public/<tên-game>/index.html`, rồi chép một khối `<li>` trong `public/index.html` và đổi tên, ảnh bìa, đường dẫn.
-
-## Nhà Hàng Vui Vãi (bản thử)
+### Nhà Hàng Vui Vãi (bản thử)
 
 Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu isometric hoạt hình có viền.
 
@@ -39,7 +70,7 @@ npm install
 npm start
 ```
 
-Mở http://localhost:3000. Cũng có thể mở thẳng file `public/nha-hang-vui-vai/index.html` bằng trình duyệt.
+Mở http://localhost:3000. Mở thêm tab ẩn danh để thử nhiều người. Vũ trường cần máy chủ Node, không mở thẳng file HTML được.
 
 Chạy kiểm thử: `npm test`.
 
@@ -56,6 +87,6 @@ Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói F
 
 Đường dẫn cũ `/quan-may-vui/` tự chuyển về `/nha-hang-vui-vai/`. Quán đã lưu vẫn còn vì cùng tên miền.
 
-## GitHub Pages (tuỳ chọn)
+## GitHub Pages
 
-Toàn bộ là trang tĩnh nên cũng chạy được trên GitHub Pages: bật **Settings → Pages → Source: GitHub Actions**, rồi chạy tay workflow **Deploy GitHub Pages** trong tab Actions.
+GitHub Pages chỉ chạy được trang tĩnh nên chỉ chơi được hai game cũ. Vũ trường cần máy chủ, hãy dùng Render.

@@ -1,0 +1,100 @@
+:root{color-scheme:dark;--night:#0b0614;--velvet:#150c24;--velvet2:#271a3d;--line:#3d2c5c;--text:#f6f0ff;--dim:#b3a3d1;--gold:#ff5fd2;--red:#ff6b7d;--mint:#38dcff;--ink:#14061f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--text);font:400 16px/1.45 "Be Vietnam Pro",system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:700;background:var(--velvet2);-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+input{width:100%;min-width:0;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--night)}
+input::placeholder{color:var(--dim)}
+h2{font-size:16px;font-weight:700;margin:0}
+h2 span{color:var(--dim);font-weight:400}
+ol{list-style:none;margin:0;padding:0}
+.row{display:flex;gap:8px}
+
+#club{height:100dvh;display:grid;grid-template:"scene side" minmax(0,1fr) "moves side" auto / minmax(0,1fr) 360px}
+.outside #club{visibility:hidden}
+#scene{grid-area:scene;position:relative;overflow:hidden;min-height:0}
+#canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#screen{position:absolute;background:#000;transform-origin:0 0}
+#screen iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+
+#moves{grid-area:moves;display:flex;gap:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--velvet);align-items:center}
+#stage-btn{flex:none;background:var(--gold);color:var(--ink)}
+#stage-btn.on{background:var(--velvet2);color:var(--text)}
+#dances{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
+#dances button{flex:none;font-weight:600;padding:0 13px}
+@media(min-width:861px){#dances{flex-wrap:wrap}}
+#dances button[aria-checked=true]{background:var(--mint);color:var(--ink)}
+
+#side{grid-area:side;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--velvet);border-left:1px solid var(--line)}
+#tabs{display:none}
+#music{display:flex;flex-direction:column;gap:10px;padding:16px;flex:0 1 auto;max-height:58%;min-height:0;border-bottom:1px solid var(--line)}
+#now p{margin:0}
+#now-title{font-weight:700;font-size:18px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#now-by,#queue small{color:var(--dim);font-size:14px}
+#now-bar{display:flex;gap:8px;margin-top:10px}
+#unblock{background:var(--gold);color:var(--ink)}
+#skip.on{background:var(--red);color:var(--ink)}
+#add label{display:block;font-weight:700;margin-bottom:6px}
+#add button,#say button{background:var(--gold);color:var(--ink);flex:none}
+#queue{overflow-y:auto;min-height:44px;counter-reset:q}
+#queue li{counter-increment:q;display:flex;align-items:center;gap:10px;padding:6px 0;min-height:44px}
+#queue li:not(.empty)::before{content:counter(q);flex:none;width:1.4em;text-align:right;color:var(--gold);font-weight:700}
+#queue li.empty{color:var(--dim);font-size:14px}
+#queue div{flex:1;min-width:0}
+#queue b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queue small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queue button{padding:0 12px;font-size:14px}
+#talk{display:flex;flex-direction:column;gap:10px;padding:16px;flex:1;min-height:0}
+#chat{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+#chat li{padding:3px 0;overflow-wrap:anywhere}
+#chat b{margin-right:6px}
+#chat .system{color:var(--dim);font-size:14px}
+#notice{position:absolute;left:12px;right:12px;bottom:76px;margin:0;padding:12px 14px;border-radius:10px;background:var(--text);color:var(--ink);font-weight:600}
+
+#door{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:28px;padding:24px 16px;background:radial-gradient(90% 60% at 50% 0,#46107a 0,#1e0a38 55%,var(--night) 100%)}
+body:not(.outside) #door{display:none}
+#door h1{margin:0;text-align:center;font:400 clamp(34px,8.5vw,76px)/1.12 Bungee,"Be Vietnam Pro",sans-serif;color:var(--gold)}
+.card{display:flex;align-items:center;gap:20px;width:min(100%,600px)}
+#preview{width:225px;height:250px;flex:none}
+.fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.fields>label,legend{font-weight:700;padding:0;margin-bottom:6px}
+.fields>label{margin-bottom:-4px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.picks label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--velvet2);font-weight:600;font-size:15px;cursor:pointer}
+.picks input{position:absolute;inset:0;opacity:0;min-height:0;margin:0;cursor:pointer}
+.picks label:has(:checked){background:var(--mint);color:var(--ink)}
+.picks label:has(:focus-visible){outline:3px solid var(--mint);outline-offset:2px}
+#games{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;gap:8px}
+#games a{color:var(--text);display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:12px;background:var(--velvet2);text-decoration:none;font-weight:600;font-size:14px}
+#games img{border-radius:8px;object-fit:cover;display:block}
+#enter{background:var(--gold);color:var(--ink);min-height:52px;font-size:18px}
+#reroll{background:#0000;border:1px solid var(--line)}
+#door-msg{margin:0;color:#ffb0a6;min-height:1.45em}
+@media(max-width:560px){.card{flex-direction:column;gap:4px}.fields{width:100%}#preview{width:135px;height:150px}#door{gap:8px;padding-top:calc(74px + env(safe-area-inset-top))}#games{left:12px}#games a{flex:1;min-width:0;font-size:13px;line-height:1.2;padding-right:6px;gap:8px}}
+@media(max-height:620px) and (min-width:561px){#door{padding-top:70px;gap:12px}#door h1{font-size:30px}#door h1 br{display:none}}
+
+@media(max-width:860px) and (orientation:portrait){
+  #club{grid-template:"scene" minmax(0,1.5fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
+  #moves{padding:8px 10px}
+  #side{border-left:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  #tabs{display:flex;flex:none}
+  #tabs button{flex:1;border-radius:0;background:none;color:var(--dim)}
+  #tabs button[aria-selected=true]{color:var(--text);box-shadow:inset 0 -3px var(--gold)}
+  #unread{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:var(--ink);font-size:13px;line-height:20px}
+  #music,#talk{flex:1;max-height:none;border:0;padding:10px 12px}
+  #music{overflow-y:auto}
+  #queue{overflow:visible}
+  #talk h2{display:none}
+  #side:not([data-tab=talk]) #talk,#side[data-tab=talk] #music{display:none}
+  #notice{bottom:auto;top:52px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #club{grid-template-columns:minmax(0,1fr) 280px}
+  #moves{padding:4px 10px}
+  #music{padding:10px;overflow-y:auto}#talk{padding:10px}#queue{overflow:visible}
+}

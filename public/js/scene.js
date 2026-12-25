@@ -1,0 +1,266 @@
+// Cảnh 3D: máy quay phối cảnh xoay được, màn chiếu là khung YouTube thật (thẻ HTML) được uốn
+// theo đúng góc nhìn. Khung này luôn nằm trên canvas nên không vật gì trong cảnh che được nó.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeDancer, poseDancer } from './dancer.js';
+import { ROOM, SCREEN, STAGE, buildRoom } from './room.js';
+
+const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
+const BPM = 120;
+const PX = { w: 960, h: 540 };                // cỡ gốc của khung YouTube trước khi uốn theo góc nhìn
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export class Scene {
+  constructor(canvas, screen, onFloor) {
+    Object.assign(this, { canvas, screen });
+    this.high = !matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.shadowMap.enabled = this.high;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
+    this.view = { yaw: 0, pitch: 0.06, dist: 1, toYaw: 0, toPitch: 0.06, toDist: 1 };
+    this.people = new Map();
+    this.clock = Date.now;                    // main.js thay bằng giờ máy chủ để mọi máy cùng nhịp
+    this.performer = null;
+    this.playing = false;
+    this.idle = document.createElement('canvas'); this.idle.width = 960; this.idle.height = 540;
+    this.idleTex = new THREE.CanvasTexture(this.idle); this.idleTex.colorSpace = THREE.SRGBColorSpace;
+    this.room = buildRoom(this.scene, this.renderer, this.high);
+    this.room.idleMat.map = this.idleTex;
+
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.high ? 4 : 2 }));
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.5, 1.0);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.controls(onFloor);
+    this.last = performance.now(); this.slowTime = 0;
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+  }
+
+  /** Kéo để xoay, lăn chuột hoặc chụm hai ngón để phóng, chạm sàn để đi. */
+  controls(onFloor) {
+    const c = this.canvas, v = this.view, touches = new Map();
+    let moved = 0, pinch = 0;
+    c.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 1) moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => {
+      const p = touches.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p[0], dy = e.clientY - p[1]; touches.set(e.pointerId, [e.clientX, e.clientY]);
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) v.toDist = clamp(v.toDist * pinch / d, 0.72, 1.12);
+        pinch = d; moved = 99; return;
+      }
+      if (moved < 6) return;
+      v.toYaw = clamp(v.toYaw - dx * 0.0035, -0.42, 0.42); v.toPitch = clamp(v.toPitch + dy * 0.003, 0.0, 0.36);
+    });
+    const up = (e) => {
+      if (!touches.delete(e.pointerId)) return;
+      pinch = 0;
+      if (e.type !== 'pointerup' || moved > 6) return;
+      const r = c.getBoundingClientRect(), ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera);
+      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      if (hit && Math.abs(hit.x) < 6 && hit.z > STAGE.z1 && hit.z < 6) onFloor(clamp(hit.x, -FLOOR.x, FLOOR.x), clamp(hit.z, FLOOR.zMin, FLOOR.zMax));
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', (e) => { e.preventDefault(); v.toDist = clamp(v.toDist * Math.exp(e.deltaY * 0.0008), 0.72, 1.12); }, { passive: false });
+  }
+
+  /** Khung hẹp hoặc thấp: video nằm riêng phía trên, cảnh 3D ở dưới. Khung rộng: video nằm trên màn chiếu 3D. */
+  layout(W, H) {
+    if (!W || !H) return;
+    const s = this.screen.style;
+    this.docked = W < H * 1.05 || H < 560;
+    let top = 0;
+    this.box = [W, H];
+    s.transform = '';
+    if (this.docked && this.playing) {
+      // Trình phát YouTube tối thiểu 200x200 px
+      const h = Math.max(200, Math.min(W * 9 / 16, H * 0.56)), w = Math.min(W, h * 16 / 9);
+      Object.assign(s, { left: (W - w) / 2 + 'px', top: '0', width: w + 'px', height: h + 'px' });
+      top = Math.round(h);
+    } else Object.assign(s, { left: '0', top: '0', width: PX.w + 'px', height: PX.h + 'px' });
+    this.canvas.style.top = top + 'px';
+    const h = Math.max(60, H - top);
+    this.W = W; this.H = h;
+    this.canvas.style.height = h + 'px';
+    this.resize();
+    this.room.bigMesh.visible = this.docked && this.playing;
+  }
+  resize() {
+    const r = Math.min(devicePixelRatio, this.high ? 2 : 1.5) * (this.weak ? 0.7 : 1);
+    this.renderer.setPixelRatio(r); this.composer.setPixelRatio(r);
+    this.renderer.setSize(this.W, this.H, false); this.composer.setSize(this.W, this.H);
+    this.view.dirty = true;
+  }
+
+  aim(dt) {
+    const v = this.view, k = Math.min(1, dt * 9);
+    const near = Math.abs(v.toYaw - v.yaw) + Math.abs(v.toPitch - v.pitch) + Math.abs(v.toDist - v.dist) < 1e-4;
+    if (near && !v.dirty) return;
+    v.dirty = false;
+    v.yaw += (v.toYaw - v.yaw) * k; v.pitch += (v.toPitch - v.pitch) * k; v.dist += (v.toDist - v.dist) * k;
+    const C = this.camera, a = this.W / this.H;
+    C.aspect = a; C.fov = this.docked ? (a < 1.7 ? 46 : 40) : 50;
+    const T = this.docked ? new THREE.Vector3(0, 1.7, -3) : new THREE.Vector3(0, 3.35, -3.5);
+    const d = (this.docked ? Math.max(10.5, 13.5 / a) : Math.max(13.2, 18.5 / a)) * v.dist, p = v.pitch + (this.docked ? 0.2 : 0);
+    C.position.set(T.x + Math.sin(v.yaw) * Math.cos(p) * d, T.y + Math.sin(p) * d, T.z + Math.cos(v.yaw) * Math.cos(p) * d);
+    C.position.x = clamp(C.position.x, -ROOM.x + 0.6, ROOM.x - 0.6); C.position.z = Math.min(C.position.z, ROOM.z1 - 0.3);
+    C.lookAt(T); C.updateProjectionMatrix(); C.updateMatrixWorld();
+    if (!this.docked) this.pinScreen();
+  }
+
+  /** Uốn khung HTML khớp bốn góc màn chiếu bằng đúng ma trận của máy quay. */
+  pinScreen() {
+    const S = SCREEN, C = this.camera, m = (...a) => new THREE.Matrix4().set(...a);
+    const model = m(S.w / PX.w, 0, 0, -S.w / 2, 0, -S.h / PX.h, 0, S.y + S.h / 2, 0, 0, 1, S.z + 0.01, 0, 0, 0, 1);
+    const port = m(this.W / 2, 0, 0, this.W / 2, 0, -this.H / 2, 0, this.H / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    const M = port.multiply(C.projectionMatrix).multiply(C.matrixWorldInverse).multiply(model), k = 1 / M.elements[15];
+    this.screen.style.transform = `matrix3d(${M.elements.map((x) => +(x * k).toFixed(9)).join(',')})`;
+  }
+
+  setPlaying(on) {
+    if (on === this.playing) return;
+    this.playing = on;
+    if (this.box) this.layout(...this.box);
+  }
+
+  setIdle(lines) {
+    const g = this.idle.getContext('2d');
+    g.fillStyle = '#12071f'; g.fillRect(0, 0, 960, 540);
+    g.fillStyle = '#ff5fd2'; g.textAlign = 'center';
+    g.font = '64px Bungee, "Be Vietnam Pro", sans-serif'; g.fillText(lines[0], 480, 265, 900);
+    g.fillStyle = '#efe6ff'; g.font = '600 34px "Be Vietnam Pro", sans-serif'; g.fillText(lines[1], 480, 335, 900);
+    this.idleTex.needsUpdate = true;
+  }
+
+  // ---- người ----
+  setPerson(u, me) {
+    let p = this.people.get(u.id);
+    if (p && p.look !== u.look) { this.removePerson(u.id); p = null; }
+    if (!p) {
+      const rig = makeDancer(u.look);
+      p = { rig, look: u.look, face: (u.id * 0.7) % 1 - 0.5, label: null, bubble: null };
+      rig.root.position.set(u.x, 0, u.z);
+      poseDancer(rig, u.dance, 0, false);
+      this.scene.add(rig.root);
+      this.people.set(u.id, p);
+    }
+    Object.assign(p, { id: u.id, dance: u.dance, x: u.x, z: u.z });
+    if (p.name !== u.name) {
+      p.name = u.name;
+      if (p.label) this.dropSprite(p, 'label');
+      p.label = textSprite(u.name, { color: me ? '#ff8adf' : '#ffffff', back: 'rgba(11,6,20,.7)' });
+      p.rig.root.add(p.label); this.sizeLabels(p);
+    }
+  }
+  removePerson(id) {
+    const p = this.people.get(id);
+    if (!p) return;
+    this.dropSprite(p, 'label'); this.dropSprite(p, 'bubble');
+    this.scene.remove(p.rig.root); this.people.delete(id);
+  }
+  clearPeople() { for (const id of [...this.people.keys()]) this.removePerson(id); }
+  say(id, text) {
+    const p = this.people.get(id);
+    if (!p) return;
+    this.dropSprite(p, 'bubble');
+    const chars = [...text];
+    p.bubble = textSprite(chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text, { color: '#160a26', back: '#ffffff', wrap: 340 });
+    p.bubble.renderOrder = 11; p.bubbleUntil = performance.now() + 5000 + chars.length * 40;
+    p.rig.root.add(p.bubble); this.sizeLabels(p);
+  }
+  dropSprite(p, key) { const o = p[key]; if (o) { p.rig.root.remove(o); o.material.map.dispose(); o.material.dispose(); p[key] = null; } }
+  sizeLabels(p) {
+    const k = 0.0062 * (this.docked ? 1.35 : 1), H = 1.62;
+    if (p.label) { p.label.scale.set(p.label.userData.w * k, p.label.userData.h * k, 1); p.label.center.set(0.5, 0); p.label.position.y = H; }
+    if (p.bubble) {
+      const h = p.bubble.userData.h * k;
+      p.bubble.scale.set(p.bubble.userData.w * k, h, 1);
+      // Trên sân khấu thì bong bóng nằm bên cạnh, để không khuất sau màn chiếu
+      if (p.id === this.performer) { p.bubble.center.set(0, 0.5); p.bubble.position.set(0.7, 1.0, 0); }
+      else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.24 * (this.docked ? 1.35 : 1), 0); }
+    }
+  }
+  setPerformer(id) {
+    if (id === this.performer) return;
+    const old = this.performer; this.performer = id;
+    for (const k of [old, id]) { const p = this.people.get(k); if (p) { p.rig.root.scale.setScalar(k === id ? 1.15 : 1); this.sizeLabels(p); } }
+  }
+
+  frame(t) {
+    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
+    if (!this.W || document.body.classList.contains('outside')) return;
+    // Máy yếu: bỏ phản chiếu sàn, giảm độ phân giải
+    this.slowTime = dt > 0.03 ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
+    if (this.slowTime > 2.5 && !this.weak) { this.weak = true; this.room.dullFloor(); this.resize(); }
+    this.aim(dt);
+    const beat = (this.clock() / 60000 * BPM) % 100000, slow = calm.matches ? 0.15 : 1;
+    for (const p of this.people.values()) {
+      const r = p.rig.root, up = p.id === this.performer;
+      const tx = up ? 0.6 : p.x, tz = up ? STAGE.spot : p.z, ty = r.position.z < STAGE.z1 + 0.2 ? STAGE.h + 0.03 : 0;
+      const dx = tx - r.position.x, dz = tz - r.position.z, far = Math.hypot(dx, dz), walking = far > 0.05;
+      if (walking) { const step = Math.min(1, (up || r.position.y > 0.1 ? 5 : 3) * dt / far); r.position.x += dx * step; r.position.z += dz * step; }
+      r.position.y += (ty - r.position.y) * Math.min(1, dt * 14);
+      const want = walking ? Math.atan2(dx, dz) : up ? 0 : p.face;
+      r.rotation.y += Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)) * Math.min(1, dt * 10);
+      poseDancer(p.rig, p.dance, beat, walking, Math.min(1, dt * 18));
+      if (p.bubble && t > p.bubbleUntil) this.dropSprite(p, 'bubble');
+    }
+    this.room.tick(beat, beat * slow, this.playing ? 1 : 0.5, this.performer !== null);
+    this.composer.render(dt);
+  }
+}
+
+function textSprite(text, { color, back, wrap = 400 }) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 24px "Be Vietnam Pro", system-ui, sans-serif', S = 2;
+  g.font = font;
+  const lines = [];
+  let line = '';
+  for (let word of text.split(' ')) {
+    while (g.measureText(word).width > wrap) {        // chuỗi dài không có dấu cách
+      let n = [...word].length; const ch = [...word];
+      while (n > 1 && g.measureText(ch.slice(0, n).join('')).width > wrap) n--;
+      if (line) { lines.push(line); line = ''; }
+      lines.push(ch.slice(0, n).join('')); word = ch.slice(n).join('');
+    }
+    const next = line ? line + ' ' + word : word;
+    if (g.measureText(next).width > wrap) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  const w = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 20, h = lines.length * 30 + 8;
+  c.width = w * S; c.height = h * S;
+  g.scale(S, S); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = back; g.beginPath(); g.roundRect(0, 0, w, h, 10); g.fill();
+  g.fillStyle = color; lines.forEach((l, i) => g.fillText(l, w / 2, 20 + i * 30));
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, toneMapped: false }));
+  o.renderOrder = 10; o.userData = { w, h };
+  return o;
+}
+
+/** Nhân vật xem trước ở cửa. */
+export class Preview {
+  constructor(canvas) {
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.r.setSize(canvas.width, canvas.height, false);
+    this.s = new THREE.Scene();
+    this.s.add(new THREE.HemisphereLight('#ffe9d2', '#7a3340', 2.4));
+    const l = new THREE.DirectionalLight('#fff', 1.8); l.position.set(2, 3, 5); this.s.add(l);
+    this.cam = new THREE.PerspectiveCamera(24, canvas.width / canvas.height, 0.1, 20); this.cam.position.set(0, 1.1, 5); this.cam.lookAt(0, 0.82, 0);
+    this.run(true);
+  }
+  run(on) {
+    this.r.setAnimationLoop(on ? (t) => { if (!this.d) return; poseDancer(this.d, this.dance, t / 60000 * BPM, false, 0.3); this.r.render(this.s, this.cam); } : null);
+  }
+  show(look, dance) { if (this.d) this.s.remove(this.d.root); this.d = makeDancer(look); this.dance = dance; this.d.root.rotation.y = 0.25; this.s.add(this.d.root); }
+}
