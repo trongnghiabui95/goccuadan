@@ -93,7 +93,10 @@ function openClub() {
   screen = new ScreenPlayer($('screen'), {
     playing: (id, at, duration) => send({ type: 'song-playing', id, at, duration }),
     error: (id) => send({ type: 'song-error', id }),
-    blocked: (yes) => { $('unblock').hidden = !yes; },
+    state: (s) => {
+      $('unblock').hidden = s !== 'blocked'; $('reload').hidden = s !== 'stuck';
+      $('video-state').textContent = { loading: 'Đang tải video…', blocked: 'Video đang dừng.', stuck: 'Video chưa chạy.' }[s] ?? '';
+    },
   }, serverNow);
   const fit = () => scene.layout($('scene').clientWidth, $('scene').clientHeight);
   new ResizeObserver(fit).observe($('scene'));
@@ -200,6 +203,7 @@ function drawMusic() {
 }
 $('skip').onclick = () => music.song && send({ type: 'song-skip', id: music.song.id });
 $('unblock').onclick = () => screen.play();
+$('reload').onclick = () => screen.reload();
 $('add').onsubmit = (e) => {
   e.preventDefault();
   const link = $('link').value.trim();
@@ -214,10 +218,13 @@ $('add').onsubmit = (e) => {
 for (const [id, label] of DANCES) {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = label; b.setAttribute('role', 'radio'); b.dataset.id = id;
-  b.onclick = () => { dance = id; disk.set('vutruong-dieu', id); send({ type: 'dance', dance: id }); drawDances(); };
-  $('dances').append(b);
+  b.onclick = () => setDance(id);
+  $('dances').append(b); $('dance-pick').append(new Option(label, id));
 }
-function drawDances() { for (const b of $('dances').children) b.setAttribute('aria-checked', b.dataset.id === dance); }
+// Màn hình nhỏ dùng danh sách chọn thay cho hàng nút
+$('dance-pick').onchange = (e) => setDance(e.target.value);
+function setDance(id) { dance = id; disk.set('vutruong-dieu', id); send({ type: 'dance', dance: id }); drawDances(); }
+function drawDances() { $('dance-pick').value = dance; for (const b of $('dances').children) b.setAttribute('aria-checked', b.dataset.id === dance); }
 drawDances();
 
 function drawStage() {

@@ -62,7 +62,7 @@ function grain(draw, w = 256, h = 256, rx = 1, ry = 1) {
 }
 
 export function buildRoom(scene, renderer, high) {
-  const R = { tick: null, floor: null, beams: [], leds: [] };
+  const R = { tick: null, floor: null, beams: [], leds: [], haze: 1 };
   const mesh = (g, m, x = 0, y = 0, z = 0, parent = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
   const box = (w, h, d, m, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, parent);
   const soft = (w, h, d, m, x, y, z, r = 0.06, parent) => { const o = mesh(new RoundedBoxGeometry(w, h, d, 3, r), m, x, y, z, parent); o.castShadow = high; o.receiveShadow = high; return o; };
@@ -254,11 +254,11 @@ export function buildRoom(scene, renderer, high) {
     R.beams.forEach(({ head, mat, i, z }, k) => {
       const f = z < 0 ? 1 : -1;
       head.rotation.set((0.18 + 0.32 * Math.sin(w * 0.35 + i * 0.9)) * -f, 0, Math.sin(w * 0.28 + i * 1.3) * 0.55);
-      mat.uniforms.power.value = lit * (0.2 + 0.14 * Math.sin(w * 0.8 + k * 1.1));
+      mat.uniforms.power.value = R.haze * lit * (0.2 + 0.14 * Math.sin(w * 0.8 + k * 1.1));
       if (k < 4) { const t = 8.1; u.pools.value[k].set(head.position.x + Math.tan(head.rotation.z) * t, z - Math.tan(head.rotation.x) * t, 0); }
     });
     R.lamps.forEach((l, i) => { l.intensity = (i === 2 ? 60 : 110) * lit * (0.75 + 0.25 * Math.sin(w * 0.8 + i * 2)); });
-    R.spot.visible = performer; R.spot.material.uniforms.power.value = 0.4; R.stageLight.intensity = performer ? 130 : 0;
+    R.spot.visible = performer; R.spot.material.uniforms.power.value = 0.4 * R.haze; R.stageLight.intensity = performer ? 130 : 0;
     ball.rotation.y = w * 0.12; throwDots(w * 0.12);
     dust.rotation.y = Math.sin(w * 0.02) * 0.1; dust.position.y = Math.sin(w * 0.05) * 0.3;
     const kick = lit > 0.6 ? 0.035 * Math.pow(1 - (beat % 1), 3) : 0;
