@@ -168,6 +168,18 @@ test('đi lại và đổi điệu được gộp chung một tin mỗi nhịp',
   assert.equal(sent[0].u[1][3], 'quay');
 });
 
+test('kỹ năng: mỗi chiêu hồi riêng, đang diễn thì chưa tung chiêu khác', () => {
+  const { club, clock, enter } = setup();
+  const a = enter('A'), got = () => a.inbox.filter((m) => m.type === 'skill').map((m) => m.skill);
+  const cast = (skill) => club.message(a.user, { type: 'skill', skill });
+  cast('xoay'); cast('bat-nhay'); cast('xoay');
+  assert.deepEqual(got(), ['xoay']);
+  clock.t += 1700; cast('xoay'); cast('bat-nhay');           // diễn xong: chiêu khác được, chiêu cũ còn hồi
+  assert.deepEqual(got(), ['xoay', 'bat-nhay']);
+  clock.t += 2300; cast('xoay');
+  assert.deepEqual(got(), ['xoay', 'bat-nhay', 'xoay']);
+});
+
 test('kỹ năng: có thời gian nghỉ, nhiều người cùng tung thì thành combo', () => {
   const { club, clock, enter } = setup();
   const a = enter('A'), b = enter('B'), c = enter('C');

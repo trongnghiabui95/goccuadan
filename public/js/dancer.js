@@ -3,13 +3,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { skillOf } from './skills.js';
 
 export const DANCES = [
   ['lac-lu', 'Lắc lư'], ['nhun-nhay', 'Nhún nhảy'], ['tinh-cam', 'Tình cảm'], ['sanh-dieu', 'Sành điệu'], ['chat-choi', 'Chất chơi'],
   ['boc-lua', 'Bốc lửa'], ['quay', 'Quẩy'], ['tinh-nghich', 'Tinh nghịch'], ['tau-hai', 'Tấu hài'], ['quyen-ru', 'Quyến rũ'],
 ];
-// Kỹ năng: tên, số giây
-export const SKILLS = [['xoay', 'Xoay vòng', 1.7], ['bat-nhay', 'Bật nhảy', 1.3], ['lon-nhao', 'Lộn nhào', 1.5], ['luot-lui', 'Lướt lùi', 2.4], ['gio-tay', 'Giơ tay', 2.4], ['song-tay', 'Sóng tay', 2.2]];
 export const GENDERS = [['nu', 'Nữ'], ['nam', 'Nam'], ['tu-do', 'Tự do']];
 // 6 nữ rồi 6 nam; "Tự do" chọn được cả 12
 export const PEOPLE = [
@@ -118,7 +117,7 @@ function skillSet(bones, J) {
     },
   };
   return (name) => made[name] ??= (() => {
-    const sec = SKILLS.find((s) => s[0] === name)[2], n = Math.round(sec * J.fps) + 1, q = new Float32Array(n * B * 4), p = new Float32Array(n * 3), go = new Float32Array(n * 5);
+    const sec = skillOf(name)[2], n = Math.round(sec * J.fps) + 1, q = new Float32Array(n * B * 4), p = new Float32Array(n * 3), go = new Float32Array(n * 5);
     for (let f = 0; f < n; f++) {
       const a = act[name](f / (n - 1), f / J.fps), extra = {}, h = 1.05 * a.squat, lean = (a.lean ?? 0) + 0.45 * a.squat;
       extra[id('Spine1')] = turn(X, lean * 0.6).multiply(turn(Z, a.tilt ?? 0)); extra[id('Spine2')] = turn(X, lean).multiply(turn(Z, (a.tilt ?? 0) * 1.6)); extra[id('Head')] = turn(X, lean * 0.3);

@@ -1,4 +1,5 @@
-import { COLOR_COUNT, DANCES, GENDERS, PEOPLE, SKILLS, lookColor, packLook, peopleOf, unpackLook } from './dancer.js';
+import { COLOR_COUNT, DANCES, GENDERS, PEOPLE, lookColor, packLook, peopleOf, unpackLook } from './dancer.js';
+import { SKILLS, skillOf } from './skills.js';
 import { Preview, Scene } from './scene.js';
 import { ScreenPlayer } from './player.js';
 
@@ -232,22 +233,41 @@ function setDance(id) { dance = id; disk.set('vutruong-dieu', id); send({ type: 
 function drawDances() { $('dance-pick').value = dance; for (const b of $('dances').children) b.setAttribute('aria-checked', b.dataset.id === dance); }
 drawDances();
 
-// Kỹ năng: bấm nút hoặc phím 1-6; nghỉ một chút giữa hai lần
-let rested = 0;
+// Kỹ năng: bấm nút hoặc phím 1-6. Mỗi chiêu hồi riêng, đang diễn thì các chiêu khác chờ diễn xong.
+const cool = new Map(SKILLS.map(([id]) => [id, { until: 0, own: false }]));
+let cooling = 0;
 function doSkill(id) {
-  if (!inside || Date.now() < rested) return;
-  rested = Date.now() + 2600;
+  const now = performance.now(), [, , sec, rest] = skillOf(id);
+  if (!inside || now < cool.get(id).until) return;
   send({ type: 'skill', skill: id });
-  openSkills(false);                        // điện thoại: đóng bảng để thấy nhân vật diễn
-  const all = [...$('skills').children]; for (const b of all) b.disabled = true;
-  setTimeout(() => { for (const b of all) b.disabled = false; }, 2600);
+  if (matchMedia('(max-height:520px)').matches) openSkills(false);          // điện thoại nằm ngang: bảng che gần hết sàn nên đóng lại
+  for (const [key, c] of cool) {
+    const own = key === id, until = now + (own ? rest : sec) * 1000;
+    if (until <= c.until) continue;
+    c.until = until; c.own = own;
+    c.b.style.setProperty('--rest', until - now + 'ms'); c.b.classList.remove('cool', 'ready'); void c.b.offsetWidth; c.b.classList.add('cool'); c.b.setAttribute('aria-disabled', 'true');
+  }
+  drawCool(); cooling ||= setInterval(drawCool, 100);
 }
-SKILLS.forEach(([id, label], i) => {
+/** Số giây còn lại trên nút; hồi xong thì nút loé sáng. */
+function drawCool() {
+  const now = performance.now(); let busy = false;
+  for (const c of cool.values()) {
+    const left = c.until - now, on = left > 0; busy ||= on;
+    c.n.textContent = on && c.own ? Math.ceil(left / 1000) : '';
+    if (on || !c.b.classList.contains('cool')) continue;
+    c.b.classList.remove('cool'); if (c.own) c.b.classList.add('ready'); c.own = false; c.b.removeAttribute('aria-disabled');
+  }
+  if (!busy) { clearInterval(cooling); cooling = 0; }
+}
+SKILLS.forEach(([id, label, , rest, color, icon], i) => {
   const b = document.createElement('button');
-  b.type = 'button'; b.textContent = label; b.title = `Phím ${i + 1}`; b.onclick = () => doSkill(id);
+  b.type = 'button'; b.title = `Phím ${i + 1}, hồi ${rest} giây`; b.style.setProperty('--c', color); b.onclick = () => doSkill(id);
+  b.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><b></b></i><span>${label}</span>`;
+  Object.assign(cool.get(id), { b, n: b.querySelector('b') });
   $('skills').append(b);
 });
-function openSkills(on) { $('skills').classList.toggle('open', on); $('skill-btn').setAttribute('aria-expanded', on); }
+function openSkills(on) { $('skills').classList.toggle('open', on); $('skill-btn').setAttribute('aria-expanded', on); scene.cover = on ? $('skills').offsetHeight : 0; }
 $('skill-btn').onclick = () => openSkills(!$('skills').classList.contains('open'));
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
