@@ -37,10 +37,10 @@
 
   <aside id="side">
     <div id="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="music" aria-selected="true" aria-controls="music">Nhạc</button>
-      <button type="button" role="tab" data-tab="talk" aria-selected="false" aria-controls="talk">Chat <span id="unread" hidden></span></button>
+      <button type="button" role="tab" data-tab="talk" aria-controls="talk">Chat <span id="people-n"></span> <span id="unread" hidden></span></button>
+      <button type="button" role="tab" data-tab="music" aria-controls="music"><b class="wide">Bài tiếp theo</b><b class="small">Nhạc</b> <span id="queue-n"></span></button>
     </div>
-    <section id="music" role="tabpanel">
+    <div id="songs">
       <div id="now">
         <p id="now-title">Chưa có bài nào</p>
         <p id="now-by">Nhập tên bài hát bên dưới để mở màn.</p>
@@ -58,11 +58,9 @@
           <button type="submit">Thêm</button>
         </div>
       </form>
-      <h2>Bài tiếp theo <span id="queue-n"></span></h2>
-      <ol id="queue"></ol>
-    </section>
-    <section id="talk" role="tabpanel">
-      <h2>Chat <span id="people-n"></span></h2>
+      <section id="music" role="tabpanel" aria-label="Bài tiếp theo"><ol id="queue"></ol></section>
+    </div>
+    <section id="talk" role="tabpanel" aria-label="Chat">
       <ol id="chat" aria-live="polite"></ol>
       <form id="say">
         <div class="row">
