@@ -2,6 +2,7 @@
 // người trong phòng, chat, hàng chờ bài hát, vote bỏ bài, lượt lên sân khấu.
 
 export const DANCES = ['lac-lu', 'nhun-nhay', 'tinh-cam', 'sanh-dieu', 'chat-choi', 'boc-lua', 'quay', 'tinh-nghich', 'tau-hai', 'quyen-ru'];
+export const SKILLS = ['xoay', 'bat-nhay', 'lon-nhao', 'luot-lui', 'gio-tay', 'song-tay'];
 export const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 export const LIMITS = {
   people: 60, name: 20, chat: 200, history: 50,
@@ -11,6 +12,8 @@ export const LIMITS = {
   startWaitMs: 45_000,     // chờ người đầu tiên phát được bài (có thể đang xem quảng cáo)
   errorWaitMs: 5_000,      // có người báo lỗi mà không ai phát được thì bỏ bài
   unknownMs: 600_000,      // bài không rõ độ dài
+  skillMs: 2_500,          // nghỉ giữa hai lần tung kỹ năng
+  comboMs: 4_000,          // nhiều người tung kỹ năng trong khoảng này thì thành combo
   emptyMs: 120_000,        // phòng trống lâu thì dọn nhạc
 };
 
@@ -57,6 +60,7 @@ export class Club {
     this.nextId = 1;
     this.moved = new Set();   // ai vừa đi lại hay đổi điệu, gửi gộp trong flush()
     this.need = 0;
+    this.skills = new Map();  // ai vừa tung kỹ năng, lúc nào
     this.emptySince = null;
   }
 
@@ -159,7 +163,7 @@ export class Club {
   }
 
   remove(user) {
-    this.users.delete(user.id);
+    this.users.delete(user.id); this.skills.delete(user.id);
     this.broadcast({ type: 'leave', id: user.id });
     this.say(`${user.name} đã về`);
     this.stage.line = this.stage.line.filter((id) => id !== user.id);
@@ -204,6 +208,13 @@ export class Club {
         user.z = clamp(msg.z, FLOOR.zMin, FLOOR.zMax);
         this.moved.add(user);
         return;
+      case 'skill': {
+        const now = this.now();
+        if (!SKILLS.includes(msg.skill) || now - (this.skills.get(user.id) ?? -Infinity) < LIMITS.skillMs) return;
+        for (const [id, at] of this.skills) if (now - at > LIMITS.comboMs) this.skills.delete(id);
+        this.skills.set(user.id, now);
+        return this.broadcast({ type: 'skill', id: user.id, skill: msg.skill, combo: this.skills.size });
+      }
       case 'song-add': return this.addSong(user, msg.link);
       case 'song-remove': return this.removeSong(user, msg.id);
       case 'song-skip': return this.voteSkip(user, msg.id);

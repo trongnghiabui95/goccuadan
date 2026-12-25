@@ -26,13 +26,25 @@ ol{list-style:none;margin:0;padding:0}
 #stage-btn.on{background:var(--velvet2);color:var(--text)}
 #dances{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
 #dances button{flex:none;font-weight:600;padding:0 13px}
-@media(min-width:861px){#dances{flex-wrap:wrap}}
+/* Máy tính: hàng trên là điệu nhảy, hàng dưới là sân khấu và kỹ năng */
+@media(min-width:861px) and (min-height:521px){#moves{flex-wrap:wrap;gap:6px 12px}#dances{flex-wrap:wrap;order:-1;flex:1 0 100%}#dances button{font-size:15px;padding:0 9px}}
 #dances button[aria-checked=true]{background:var(--mint);color:var(--ink)}
 
+#skills{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+#skills button{background:var(--gold);color:var(--ink);font-weight:700;padding:0 13px;position:relative;overflow:hidden}
+#skills button:disabled{opacity:1;background:var(--velvet2);color:var(--dim)}
+#skills button:disabled::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--gold);transform-origin:0 0;animation:rest 2.6s linear both}
+@keyframes rest{from{transform:scaleX(0)}}
+#skill-btn{display:none;flex:none;background:var(--gold);color:var(--ink);padding:0 12px}
 #dance-box{display:none;flex:1;min-width:0;align-items:center;gap:8px;min-height:44px;padding-left:14px;border-radius:10px;background:var(--mint);color:var(--ink);font-weight:600}
 #dance-pick{flex:1;min-width:0;min-height:44px;border:0;padding:0 10px 0 0;background:none;color:var(--ink);font:inherit;font-weight:700}
 #dance-pick option{background:var(--velvet2);color:var(--text)}
-@media(max-width:860px),(max-height:520px){#dances{display:none}#dance-box{display:flex}}
+@media(max-width:860px),(max-height:520px){#dances{display:none}#dance-box{display:flex}#skill-btn{display:block}
+  /* Bảng kỹ năng mở ra ở mép dưới sàn nhảy, thấp hơn video nên không đè lên trình phát */
+  #moves{position:relative}#stage-btn{padding:0 12px}
+  #skills{display:none;position:absolute;left:8px;right:8px;bottom:100%;max-width:none;padding:6px;border-radius:12px 12px 0 0;background:rgba(11,6,20,.8)}
+  #skills.open{display:grid;grid-template-columns:repeat(3,1fr)}#skills button{padding:0 4px;min-width:0}}
+@media(max-height:520px) and (orientation:landscape){#skills.open{grid-template-columns:repeat(6,1fr)}#skills button{font-size:13px}}
 
 #side{grid-area:side;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--velvet);border-left:1px solid var(--line)}
 #tabs{display:none}
