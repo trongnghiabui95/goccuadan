@@ -6,7 +6,7 @@ Trang chủ là một vũ trường chung: vào chọn tên, giới tính, kiể
 - **Đăng ký bài hát**: nhập tên bài (lấy clip nhạc đầu tiên trên YouTube) hoặc dán link, phát theo thứ tự, mỗi người chờ tối đa 3 bài, không trùng bài.
 - **Vote bỏ bài**: quá nửa số người trong phòng thì sang bài. Người đăng ký tự rút được bài của mình.
 - **Sân khấu**: xin lên theo lượt, mỗi lượt 60 giây. Không ai chờ thì được nhảy tiếp.
-- **8 điệu nhảy**, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
+- **12 nhân vật người thật** (6 nữ, 6 nam) và **10 điệu nhảy** ghi từ người thật, bấm lên sàn để đi lại, chat có bong bóng trên đầu.
 - Tối đa 60 người. Các con số nằm ở `LIMITS` trong `server/club.js`.
 
 Quảng cáo: video chạy trên máy từng người, theo tài khoản YouTube của chính họ. Trang không chặn quảng cáo và không dùng chung tài khoản. Theo [quy định của YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality), không đặt gì đè lên trình phát và không thu nhỏ dưới 200x200 px.
@@ -20,8 +20,12 @@ Mọi thứ trong phòng nằm trong bộ nhớ máy chủ: khởi động lại
 | `server/youtube.js` | Lấy tên video qua oEmbed, tìm bài theo tên qua YouTube Data API |
 | `public/js/room.js`, `scene.js` | Căn phòng 3D, máy quay, màn chiếu (Three.js) |
 | `public/js/dancer.js` | Nhân vật và điệu nhảy |
+| `public/nguoi/` | Mô hình, ảnh, điệu nhảy đã nén (`-s` là ảnh nhỏ cho điện thoại) |
+| `scripts/nhan-vat/` | Script Blender tạo ra `public/nguoi/` từ bộ gốc |
 | `public/js/player.js` | Trình phát YouTube và khớp giờ |
 | `public/js/main.js` | Giao diện và kết nối |
+
+Nhân vật và điệu nhảy lấy từ [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), giấy phép MIT, xem `public/nguoi/LICENSE.md`. Mỗi người và mỗi điệu chỉ tải về khi trong phòng có người dùng.
 
 ## Bật tìm bài theo tên
 

@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeDancer, poseDancer } from './dancer.js';
+import { dropDancer, makeDancer, poseDancer } from './dancer.js';
 import { ROOM, SCREEN, STAGE, buildRoom } from './room.js';
 
 const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
@@ -151,7 +151,7 @@ export class Scene {
       const rig = makeDancer(u.look);
       p = { rig, look: u.look, face: (u.id * 0.7) % 1 - 0.5, label: null, bubble: null };
       rig.root.position.set(u.x, 0, u.z);
-      poseDancer(rig, u.dance, 0, false);
+      rig.seed = u.id * 3.7;                   // cùng điệu nhưng không giống hệt nhau từng nhịp
       this.scene.add(rig.root);
       this.people.set(u.id, p);
     }
@@ -167,7 +167,7 @@ export class Scene {
     const p = this.people.get(id);
     if (!p) return;
     this.dropSprite(p, 'label'); this.dropSprite(p, 'bubble');
-    this.scene.remove(p.rig.root); this.people.delete(id);
+    dropDancer(p.rig); this.scene.remove(p.rig.root); this.people.delete(id);
   }
   clearPeople() { for (const id of [...this.people.keys()]) this.removePerson(id); }
   say(id, text) {
@@ -181,20 +181,20 @@ export class Scene {
   }
   dropSprite(p, key) { const o = p[key]; if (o) { p.rig.root.remove(o); o.material.map.dispose(); o.material.dispose(); p[key] = null; } }
   sizeLabels(p) {
-    const k = 0.0062 * (this.docked ? 1.35 : 1), H = 1.62;
+    const k = 0.0062 * (this.docked ? 1.35 : 1), H = 1.93;
     if (p.label) { p.label.scale.set(p.label.userData.w * k, p.label.userData.h * k, 1); p.label.center.set(0.5, 0); p.label.position.y = H; }
     if (p.bubble) {
       const h = p.bubble.userData.h * k;
       p.bubble.scale.set(p.bubble.userData.w * k, h, 1);
       // Trên sân khấu thì bong bóng nằm bên cạnh, để không khuất sau màn chiếu
-      if (p.id === this.performer) { p.bubble.center.set(0, 0.5); p.bubble.position.set(0.7, 1.0, 0); }
+      if (p.id === this.performer) { p.bubble.center.set(0, 0.5); p.bubble.position.set(0.7, 1.2, 0); }
       else { p.bubble.center.set(0.5, 0); p.bubble.position.set(0, H + 0.24 * (this.docked ? 1.35 : 1), 0); }
     }
   }
   setPerformer(id) {
     if (id === this.performer) return;
     const old = this.performer; this.performer = id;
-    for (const k of [old, id]) { const p = this.people.get(k); if (p) { p.rig.root.scale.setScalar(k === id ? 1.15 : 1); this.sizeLabels(p); } }
+    for (const k of [old, id]) { const p = this.people.get(k); if (p) this.sizeLabels(p); }
   }
 
   frame(t) {
@@ -204,16 +204,16 @@ export class Scene {
     this.slowTime = dt > 0.03 ? this.slowTime + dt : Math.max(0, this.slowTime - dt);
     if (this.slowTime > 2.5 && !this.weak) { this.weak = true; this.room.dullFloor(); this.resize(); }
     this.aim(dt);
-    const beat = (this.clock() / 60000 * BPM) % 100000, slow = calm.matches ? 0.15 : 1;
+    const now = this.clock(), beat = (now / 60000 * BPM) % 100000, sec = now / 1000 % 1e6, slow = calm.matches ? 0.15 : 1;
     for (const p of this.people.values()) {
       const r = p.rig.root, up = p.id === this.performer;
       const tx = up ? 0.6 : p.x, tz = up ? STAGE.spot : p.z, ty = r.position.z < STAGE.z1 + 0.2 ? STAGE.h + 0.03 : 0;
       const dx = tx - r.position.x, dz = tz - r.position.z, far = Math.hypot(dx, dz), walking = far > 0.05;
-      if (walking) { const step = Math.min(1, (up || r.position.y > 0.1 ? 5 : 3) * dt / far); r.position.x += dx * step; r.position.z += dz * step; }
+      if (walking) { const step = Math.min(1, (up || r.position.y > 0.1 ? 3.2 : 2) * dt / far); r.position.x += dx * step; r.position.z += dz * step; }
       r.position.y += (ty - r.position.y) * Math.min(1, dt * 14);
       const want = walking ? Math.atan2(dx, dz) : up ? 0 : p.face;
       r.rotation.y += Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)) * Math.min(1, dt * 10);
-      poseDancer(p.rig, p.dance, beat, walking, Math.min(1, dt * 18));
+      poseDancer(p.rig, p.dance, sec, walking, dt);
       if (p.bubble && t > p.bubbleUntil) this.dropSprite(p, 'bubble');
     }
     this.room.tick(beat, beat * slow, this.playing ? 1 : 0.5, this.performer !== null);
@@ -252,15 +252,27 @@ function textSprite(text, { color, back, wrap = 400 }) {
 export class Preview {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.r.toneMapping = THREE.ACESFilmicToneMapping;
     this.r.setSize(canvas.width, canvas.height, false);
     this.s = new THREE.Scene();
-    this.s.add(new THREE.HemisphereLight('#ffe9d2', '#7a3340', 2.4));
-    const l = new THREE.DirectionalLight('#fff', 1.8); l.position.set(2, 3, 5); this.s.add(l);
-    this.cam = new THREE.PerspectiveCamera(24, canvas.width / canvas.height, 0.1, 20); this.cam.position.set(0, 1.1, 5); this.cam.lookAt(0, 0.82, 0);
+    this.s.add(new THREE.HemisphereLight('#fff1e4', '#5a3a80', 2.2));
+    for (const [c, k, x, y, z] of [['#fff3e6', 2.6, 2, 3, 5], ['#ff4fc8', 5, -4, 2, -3], ['#3fd0ff', 4, 4, 2, -3]]) { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); this.s.add(l); }
+    this.cam = new THREE.PerspectiveCamera(22, canvas.width / canvas.height, 0.1, 20); this.cam.position.set(0, 1.25, 5.6); this.cam.lookAt(0, 0.95, 0);
+    this.last = 0;
     this.run(true);
   }
   run(on) {
-    this.r.setAnimationLoop(on ? (t) => { if (!this.d) return; poseDancer(this.d, this.dance, t / 60000 * BPM, false, 0.3); this.r.render(this.s, this.cam); } : null);
+    this.r.setAnimationLoop(on ? (t) => {
+      const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
+      if (this.d) poseDancer(this.d, this.dance, t / 1000, false, dt);
+      this.r.render(this.s, this.cam);
+    } : null);
   }
-  show(look, dance) { if (this.d) this.s.remove(this.d.root); this.d = makeDancer(look); this.dance = dance; this.d.root.rotation.y = 0.25; this.s.add(this.d.root); }
+  show(look, dance) {
+    const d = makeDancer(look), old = this.d;
+    d.root.rotation.y = 0.2; this.dance = dance; this.want = d;
+    // giữ người cũ tới khi người mới tải xong, khỏi nháy trống
+    d.ready.then(() => { if (this.want !== d) return dropDancer(d); if (this.d) { this.s.remove(this.d.root); dropDancer(this.d); } this.d = d; this.s.add(d.root); });
+    if (!old) { this.d = null; }
+  }
 }

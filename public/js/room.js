@@ -242,7 +242,7 @@ export function buildRoom(scene, renderer, high) {
   scene.add(dust);
 
   // ---- ánh sáng thật ----
-  scene.add(new THREE.HemisphereLight('#8f7bff', '#2a1030', 0.55));
+  scene.add(new THREE.HemisphereLight('#a99bff', '#3a1a44', 0.85));
   const key = new THREE.SpotLight('#ffe6d2', 190, 30, 0.75, 0.8, 1.7); key.position.set(3.5, 8, 10); key.target.position.set(0, 0.8, -1); scene.add(key, key.target);
   if (high) { key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.camera.near = 3; key.shadow.camera.far = 24; }
   R.lamps = [['#ff3fc8', -6.5, 4.5, -3], ['#27d8ff', 6.5, 4.5, -3], ['#8a4bff', 0, 5, -7]].map(([c, x, y, z], i) => { const l = new THREE.PointLight(c, i === 2 ? 60 : 110, 20, 1.6); l.position.set(x, y, z); scene.add(l); return l; });

@@ -1,7 +1,7 @@
 // Luật của vũ trường, không dính tới mạng để kiểm thử được:
 // người trong phòng, chat, hàng chờ bài hát, vote bỏ bài, lượt lên sân khấu.
 
-export const DANCES = ['lac-lu', 'disco', 'robot', 'song-tay', 'nhay-tung', 'shuffle', 'xoay', 'quay'];
+export const DANCES = ['lac-lu', 'nhun-nhay', 'tinh-cam', 'sanh-dieu', 'chat-choi', 'boc-lua', 'quay', 'tinh-nghich', 'tau-hai', 'quyen-ru'];
 export const FLOOR = { x: 5, zMin: -3.6, zMax: 4 };
 export const LIMITS = {
   people: 60, name: 20, chat: 200, history: 50,

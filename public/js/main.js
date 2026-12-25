@@ -1,4 +1,4 @@
-import { DANCES, GENDERS, STYLES, lookColor, packLook, unpackLook } from './dancer.js';
+import { COLOR_COUNT, DANCES, GENDERS, PEOPLE, lookColor, packLook, peopleOf, unpackLook } from './dancer.js';
 import { Preview, Scene } from './scene.js';
 import { ScreenPlayer } from './player.js';
 
@@ -12,10 +12,10 @@ const disk = store(() => localStorage), tab = store(() => sessionStorage);
 const token = tab.get('vutruong-ve') ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 tab.set('vutruong-ve', token);
 let name = disk.get('vutruong-ten') ?? '';
-const randomColor = () => Math.floor(Math.random() * 30_000);
-const saved = Number(disk.get('vutruong-nhanvat') ?? NaN);
+const saved = Number(disk.get('vutruong-nguoi') ?? NaN);
 const pick = Number.isInteger(saved) && saved >= 0 ? unpackLook(saved)
-  : { gender: Math.floor(Math.random() * 2), style: Math.floor(Math.random() * STYLES.length), color: randomColor() };
+  : { gender: Math.floor(Math.random() * 2), color: Math.floor(Math.random() * COLOR_COUNT) };
+pick.person ??= peopleOf(pick.gender)[Math.floor(Math.random() * 6)];
 let look = packLook(pick);
 let dance = DANCES.some(([id]) => id === disk.get('vutruong-dieu')) ? disk.get('vutruong-dieu') : 'lac-lu';
 
@@ -31,15 +31,25 @@ const preview = new Preview($('preview'));
 $('name').value = name;
 preview.show(look, dance);
 const dress = () => { look = packLook(pick); preview.show(look, dance); };
-$('reroll').onclick = () => { pick.color = randomColor(); dress(); };
-for (const [box, key, names] of [['genders', 'gender', GENDERS.map((g) => g[1])], ['styles', 'style', STYLES.map((s) => s[0])]]) {
-  names.forEach((text, i) => {
-    const l = document.createElement('label'), r = document.createElement('input');
-    r.type = 'radio'; r.name = key; r.checked = pick[key] === i;
-    r.onchange = () => { pick[key] = i; dress(); };
-    l.append(r, text); $(box).append(l);
-  });
+function choice(box, group, checked, label, onpick) {
+  const l = document.createElement('label'), r = document.createElement('input');
+  r.type = 'radio'; r.name = group; r.checked = checked; r.onchange = onpick;
+  l.append(r, ...label); $(box).append(l);
 }
+function drawPeople() {
+  $('people-pick').replaceChildren();
+  for (const i of peopleOf(pick.gender)) {
+    const [id, title] = PEOPLE[i], img = new Image(96, 96);
+    img.src = `nguoi/${id}-mat.webp`; img.alt = title;
+    choice('people-pick', 'person', i === pick.person, [img], () => { pick.person = i; dress(); });
+  }
+}
+GENDERS.forEach(([, text], i) => choice('genders', 'gender', pick.gender === i, [text], () => {
+  pick.gender = i;
+  if (!peopleOf(i).includes(pick.person)) pick.person = (pick.person + 6) % 12;
+  drawPeople(); dress();
+}));
+drawPeople();
 $('door').onsubmit = (e) => {
   e.preventDefault();
   name = $('name').value.trim();
@@ -75,7 +85,7 @@ function backToDoor(text) {
 function openClub() {
   inside = true;
   document.body.classList.remove('outside');
-  disk.set('vutruong-ten', name); disk.set('vutruong-nhanvat', look);
+  disk.set('vutruong-ten', name); disk.set('vutruong-nguoi', look);
   preview.run(false);
   if (scene) return;
   scene = new Scene($('canvas'), $('screen'), (x, z) => { if (stage.id !== me) send({ type: 'move', x, z }); });
