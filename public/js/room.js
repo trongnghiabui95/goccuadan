@@ -136,7 +136,7 @@ export function buildRoom(scene, renderer, high) {
   for (const d of [-1, 1]) { soft(3.3, 8, 0.14, black, d * 7.2, 4.5, z0 + 0.12, 0.04); mesh(new THREE.PlaneGeometry(3.1, 7.8), side, d * 7.2, 4.5, z0 + 0.2); }
   R.leds.push(side);
   R.idleMat = new THREE.MeshBasicMaterial({ color: '#fff' });
-  mesh(new THREE.PlaneGeometry(S.w, S.h), R.idleMat, 0, S.y, S.z);
+  mesh(new THREE.PlaneGeometry(S.w, S.h), R.idleMat, 0, S.y, S.z + 0.012);
   R.big = led(0, 0, 96, 54);
   R.leds.push(R.big);
   R.bigMesh = mesh(new THREE.PlaneGeometry(S.w, S.h), R.big, 0, S.y, S.z + 0.004); R.bigMesh.visible = false;
