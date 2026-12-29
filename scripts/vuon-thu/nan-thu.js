@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { mesh } from './nan.js';
 import { LOAI, NGUOI } from './loai.js';
 
-const ALL = { ...LOAI, ...NGUOI };
+// Người còn có bản '-xa' thô hơn cho máy yếu
+const ALL = { ...LOAI, ...NGUOI, ...Object.fromEntries(Object.entries(NGUOI).map(([k, d]) => [k + '-xa', { ...d, step: d.step * 1.7 }])) };
 if (!isMainThread) {
   for (const id of workerData) {
     const d = ALL[id], S = d.make(); d.fix?.(S);

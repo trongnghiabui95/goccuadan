@@ -22,9 +22,9 @@ test('máy chủ phục vụ Vườn Thú Vui Vãi và mọi loài đều có m�
 
 test('lát đường, dựng chuồng, thả thú, hoàn tác và phá dỡ tính tiền đúng', () => {
   const z = fresh(), c = z.s.coins;
-  assert.equal(z.layPath([[24, 30], [25, 30], [22, 30]], 'da'), null); // ô thứ ba đã là đường
+  assert.equal(z.layPath([[24, 26], [25, 26], [22, 30]], 'da'), null); // ô thứ ba đã là đường
   assert.equal(z.s.coins, c - 40);
-  assert.ok(z.undo()); assert.equal(z.s.coins, c); assert.equal(z.isPath(24, 30), false);
+  assert.ok(z.undo()); assert.equal(z.s.coins, c); assert.equal(z.isPath(24, 26), false);
   assert.match(z.addHabitat({ x: 24, z: 20, w: 2, h: 5 }, 'rung'), /3 x 3/);
   assert.equal(z.addHabitat({ x: 24, z: 20, w: 4, h: 4 }, 'rung'), null);
   const h = z.s.habitats.at(-1);
@@ -93,7 +93,7 @@ test('đường ray khép kín, mỗi kiểu khách có hình người và bấm
 });
 
 test('nhiệm vụ đầu tiên trả thưởng, lưu và nạp lại giữ nguyên', () => {
-  const z = fresh(); z.layPath([[24, 30], [25, 30], [26, 30], [27, 30], [28, 30]], 'gach'); const c = z.s.coins; z.tick(1.1);
+  const z = fresh(); z.layPath([[24, 26], [25, 26], [26, 26], [27, 26], [28, 26]], 'gach'); const c = z.s.coins; z.tick(1.1);
   assert.equal(z.s.mission, 1); assert.ok(z.s.coins >= c + MISSIONS[0].r);
   const w = Zoo.load(z.save()); assert.deepEqual(w.s, z.s); assert.equal(Zoo.load('{hỏng'), null);
 });

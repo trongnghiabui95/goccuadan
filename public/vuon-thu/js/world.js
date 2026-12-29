@@ -56,9 +56,10 @@ export function seatAt(k, n, t) {
   return null;
 }
 
-const BM = new THREE.Matrix4(), BC = new THREE.Color();
+const EM = new THREE.Matrix4(), BM = new THREE.Matrix4(), BC = new THREE.Color();
 export class World {
-  constructor(scene, T, props, sim, dense = 1) {
+  constructor(scene, T, props, sim, dense = 1, far = false) {
+    this.far = far; this.eye = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), 3.2);
     this.scene = scene; this.T = T; this.stage = new Stage(scene, props); this.sim = sim; this.dense = dense; this.fauna = new Map(); this.herds = {}; this.looks = new Map(); this.rides = new Map();
     this.ground = new Ground(T); scene.add(this.ground.mesh);
     // đường từ cổng ra ngoài
@@ -131,6 +132,9 @@ export class World {
     n = 0; for (let i = 0; i < 150; i++) { const x = r() * N, z = r() * N, col = ['#ffffff', '#f7d64a', '#b9a0ee', '#ff9db4'][i % 4]; for (let j = 0; j < 9; j++) { const X = x + (r() - 0.5) * 1.6, Z = z + (r() - 0.5) * 1.6; if (!this.sim.free(Math.floor(X), Math.floor(Z))) continue; q.setFromAxisAngle(up, r() * 6.28); m.compose(p.set(X * TILE, 0, Z * TILE), q, sc.setScalar(0.8 + r() * 0.5)); this.wild.setMatrixAt(n, m); this.wild.setColorAt(n++, c.set(col)); } } this.wild.count = n; this.wild.instanceMatrix.needsUpdate = this.wild.instanceColor.needsUpdate = true;
   }
 
+  // Chỉ vẽ thú và người trong tầm nhìn, nới thêm vài mét cho bóng đổ
+  look(cam) { this.eye.setFromProjectionMatrix(EM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.seen = true; }
+  sees(x, y, z) { if (!this.seen) return true; this.ball.center.set(x, y + 1, z); return this.eye.intersectsSphere(this.ball); }
   herd(id, need) { let h = this.herds[id]; if (!h || h.cap < need) { if (h) { this.scene.remove(h.mesh); h.mesh.dispose(); } h = this.herds[id] = new Herd(id, Math.ceil(need * 1.5) + 4); h.slot = []; this.scene.add(h.mesh); } return h; }
   scaleOf(a) { return a.age < 3 ? 0.48 + a.age * 0.15 : a.sex === 'm' ? 1.04 : 0.95; }
 
@@ -166,7 +170,7 @@ export class World {
     }
     if (this.fauna.size > sim.s.animals.length) { const live = new Set(sim.s.animals.map((a) => a.id)); for (const id of this.fauna.keys()) if (!live.has(id)) this.fauna.delete(id); }
     for (const id in this.herds) if (!this.herds[id].human && !groups[id]) this.herds[id].commit(0);
-    for (const id in groups) { const L = groups[id], h = this.herd(id, L.length); L.forEach(([f, y, s], i) => { h.vari.array[i] = RARE[f.rare]?.c ?? 0; h.set(i, f.x, y, f.z, f.ang, s, f.ph, f.amp, f.head, f.rest); }); h.commit(L.length); }
+    for (const id in groups) { const L = groups[id].filter(([f, y]) => this.sees(f.x, y, f.z)), h = this.herd(id, L.length); L.forEach(([f, y, s], i) => { h.vari.array[i] = RARE[f.rare]?.c ?? 0; h.set(i, f.x, y, f.z, f.ang, s, f.ph, f.amp, f.head, f.rest); }); h.commit(L.length); }
   }
   people(dt) {
     const G = {}, t = uTime.value; for (const k of PEOPLE) G[k] = [];
@@ -189,12 +193,22 @@ export class World {
     for (const i of this.sim.s.items) { const o = { 'xe-kem': [0.1, -0.75], 'quan-nuoc': [0.2, 0.25], 'luu-niem': [0, 0.35] }[i.k]; if (!o) continue; const r = i.r * Math.PI / 2, w = ITEMS[i.k].w; G.nonla.push([{ id: -i.id, seed: (i.id * 0.37) % 1, step: 0 }, { x: i.x + w / 2 + (Math.cos(r) * o[0] + Math.sin(r) * o[1]) / TILE, z: i.z + w / 2 + (-Math.sin(r) * o[0] + Math.cos(r) * o[1]) / TILE, y: 0, ang: r, amp: 0 }]); }
     if (this.looks.size > this.sim.guests.length + 40) { const live = new Set(this.sim.guests.map((g) => g.id)); for (const id of this.looks.keys()) if (!live.has(id)) this.looks.delete(id); }
     for (const k in G) {
-      const L = G[k], h = this.herd(k, L.length);
+      const L = G[k].filter(([, v]) => this.sees(v.x * TILE, v.y ?? 0, v.z * TILE)), h = this.herd(this.far ? k + '-xa' : k, L.length);
       L.forEach(([g, v], i) => { const s = g.seed, p = (a, q) => a[Math.floor(s * q * 97) % a.length]; if (h.slot[i] !== g.id) { h.slot[i] = g.id; const old = k === 'ong' || k === 'ba'; h.dress(i, p(SKIN, 3), k === 'hocsinh' ? '#f6f4ee' : k === 'vip' ? p(['#e8b93a', '#f4f0e6', '#8f1f3a'], 7) : old ? p(['#8c9aa8', '#a89a80', '#7f6a8a', '#6f8a78'], 7) : p(TOP, 7), k === 'hocsinh' ? '#25406e' : k === 'vip' ? '#17171c' : p(LOW, 11), old ? '#d9d6d0' : p(HAIR, 5)); } h.set(i, v.x * TILE, v.y ?? 0, v.z * TILE, v.ang, k === 'be' ? 0.62 + s * 0.1 : k === 'hocsinh' ? 0.7 + s * 0.08 : k === 'ong' || k === 'ba' ? 0.91 : 0.95 + (s - 0.5) * 0.1, g.step * 8.2 + s * 6, v.amp, g.look ? 0.05 : 0, 0); }); h.commit(L.length);
     }
     let n = 0; const B = this.balloon; for (const g of this.sim.guests) if (g.balloon && n < 60) { const v = this.looks.get(g.id), w = Math.sin(t * 1.3 + g.seed * 20) * 0.12; BM.makeRotationZ(w).setPosition(v.x * TILE + Math.cos(v.ang) * 0.2, v.y + 0.85, v.z * TILE - Math.sin(v.ang) * 0.2); B.setMatrixAt(n, BM); B.setColorAt(n++, BC.set(['#e2483d', '#f2b632', '#3f8fd0', '#e77fa6', '#57a85a'][Math.floor(g.seed * 5)])); } B.count = n; B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true;
   }
   puff(x, y, z, kind) { const q = this.puffs.find((p) => p.t >= p.life); if (!q) return; q.t = 0; q.kind = kind; q.life = kind === 'flash' ? 0.22 : 2.4; q.p.position.set(x, y, z); q.p.material.blending = kind === 'flash' ? THREE.AdditiveBlending : THREE.NormalBlending; q.p.material.color.set(kind === 'flash' ? '#ffffff' : '#f4f1ea'); q.p.visible = true; }
+  // Pháo hoa mỗi tối: mỗi quả là một chùm hạt, bay toả rồi rơi, tính hết trong shader
+  fireworks(dt) {
+    const h = this.sim.hour, on = h > 19.6 && h < 20.8 && this.sim.openNow;
+    if (!this.fw) { if (!on) return; this.fw = Array.from({ length: 7 }, () => {
+      const n = 230, g = new THREE.BufferGeometry(), d = new Float32Array(n * 3), k = new Float32Array(n); for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; d.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); k[i] = Math.random(); } g.setAttribute('position', new THREE.BufferAttribute(d, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 1));
+      const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, R: { value: 5 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, px: { value: 1 } }, vertexShader: 'attribute float k; uniform float t, R, px; varying float vK, vF; void main(){ float q = 1. - exp(-t * 2.6); vec3 p = position * R * q * (.82 + .18 * k); p.y -= t * t * .85; vK = k; vF = smoothstep(2.6, .9 + k * .6, t) * (t > 1.1 ? .55 + .45 * sin(t * 30. + k * 40.) : 1.); vec4 v = modelViewMatrix * vec4(p, 1.); gl_PointSize = px * (.30 + .16 * k) / -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: 'uniform vec3 a, b; uniform float t; varying float vK, vF; void main(){ float d = length(gl_PointCoord - .5) * 2.; float s = smoothstep(1., .0, d); vec3 c = mix(a, b, step(.6, vK)); gl_FragColor = vec4((c * 1.5 + vec3(1.) * smoothstep(.5, .0, d) * exp(-t * 2.)) * s, vF * s); }' });
+      const p = new THREE.Points(g, m); p.frustumCulled = false; p.visible = false; this.scene.add(p); return p; }); this.fwT = 0; }
+    if (on && (this.fwT -= dt) < 0) { this.fwT = 0.35 + Math.random() * 0.75; const p = this.fw.find((q) => !q.visible); if (p) { const u = p.material.uniforms, C = ['#ff4d5e', '#ffc93c', '#5ad1ff', '#8dff7a', '#ff8ae0', '#ffffff', '#b58cff'], c = this.near ?? { x: SIZE / 2, z: SIZE / 2, d: 40 }, w = Math.min(26, c.d * 0.42), a = Math.random() * TAU, q = Math.sqrt(Math.random()) * w; p.position.set(c.x + Math.cos(a) * q, 9 + Math.random() * 7, c.z + Math.sin(a) * q); u.t.value = 0; u.R.value = 3.6 + Math.random() * 2.6; u.a.value.set(C[Math.floor(Math.random() * 7)]); u.b.value.set(C[Math.floor(Math.random() * 7)]); p.visible = true; this.boom?.(); } }
+    for (const p of this.fw) if (p.visible) { const u = p.material.uniforms; u.t.value += dt; u.px.value = this.px ?? 900; if (u.t.value > 2.6) p.visible = false; }
+  }
   // Tàu chạy theo luật chơi, vòng quay và đu quay chạy theo đồng hồ hình
   moving(dt) {
     const t = uTime.value, T = this.sim.train;
@@ -206,5 +220,5 @@ export class World {
     }
     for (const q of this.puffs) { if (!q.p.visible) continue; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.p.visible = false; continue; } if (q.kind === 'flash') { q.p.scale.setScalar(1.6); q.p.material.opacity = 1 - k; } else { q.p.position.y += dt * 0.9; q.p.scale.setScalar(0.5 + k * 1.7); q.p.material.opacity = 0.5 * (1 - k); } }
   }
-  update(dt, move) { if (this.version !== this.sim.version) this.rebuild(); this.moving(dt); this.animals(move); this.people(dt); this.halo.material.opacity = uNight.value * 0.95; this.bulbs.material.opacity = uNight.value; this.halo.visible = this.bulbs.visible = uNight.value > 0.03; }
+  update(dt, move) { if (this.version !== this.sim.version) this.rebuild(); this.moving(dt); this.fireworks(dt); this.animals(move); this.people(dt); this.halo.material.opacity = uNight.value * 0.95; this.bulbs.material.opacity = uNight.value; this.halo.visible = this.bulbs.visible = uNight.value > 0.03; }
 }
