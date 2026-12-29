@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Club } from './club.js';
+import { CoTuong } from './co-tuong.js';
 import { createSearch, lookupVideo } from './youtube.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,14 +24,24 @@ export function createApp() {
 
 export function startServer(port = Number(process.env.PORT) || 3000, { lookup = lookupVideo, search = createSearch() } = {}) {
   const server = createServer(createApp());
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
-  const club = new Club({ lookup, search });
+  // Một máy chủ, hai đường: /ws là vũ trường, /co-tuong/ws là phòng cờ tướng
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const club = new Club({ lookup, search }), co = new CoTuong();
+  const paths = {
+    '/ws': { join: (conn, msg) => (msg.type === 'join' ? club.join(conn, msg) : null), message: (u, msg) => club.message(u, msg), leave: (u, conn) => club.disconnect(u, conn) },
+    '/co-tuong/ws': { join: (conn, msg) => (msg.type === 'tao' || msg.type === 'vao' ? co.join(conn, msg) : null), message: (u, msg) => co.message(u, msg), leave: (u) => co.leave(u) },
+  };
+  server.on('upgrade', (req, socket, head) => {
+    const place = Object.hasOwn(paths, req.url.split('?')[0]) && paths[req.url.split('?')[0]];
+    if (!place) { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, place));
+  });
 
   // Một tin gửi cả phòng chỉ chuyển thành chữ một lần
   let last = null, text = '';
   const encode = (msg) => { if (msg !== last) { text = JSON.stringify(msg); last = msg; } return text; };
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, place) => {
     let user = null;
     ws.isAlive = true;
     const conn = {
@@ -44,13 +55,13 @@ export function startServer(port = Number(process.env.PORT) || 3000, { lookup = 
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (!msg || typeof msg !== 'object') return;
-      if (user) club.message(user, msg);
-      else if (msg.type === 'join') user = club.join(conn, msg);
+      if (user) place.message(user, msg);
+      else user = place.join(conn, msg);
     });
-    ws.on('close', () => { clearTimeout(joinTimer); club.disconnect(user, conn); });
+    ws.on('close', () => { clearTimeout(joinTimer); place.leave(user, conn); });
   });
 
-  const ticker = setInterval(() => club.tick(), 500);
+  const ticker = setInterval(() => { club.tick(); co.tick(); }, 500);
   const mover = setInterval(() => club.flush(), 120);
   const ping = setInterval(() => {
     for (const ws of wss.clients) {

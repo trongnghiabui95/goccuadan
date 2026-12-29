@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cờ Tướng Hồ Sen</title>
+<meta name="description" content="Cờ tướng 3D trên hồ sen: quân cờ là tướng lính biết đánh nhau. Đánh với máy, hai người một máy, hoặc mời bạn chơi online bằng link.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Charm:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&text=帥仕相傌俥炮兵將士象馬車砲卒&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Bàn cờ tướng 3D"></canvas>
+
+<div id="ui" hidden>
+  <header class="bar">
+    <button id="b-menu" class="ic" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <section class="plate" id="p-top"><i></i><div><b></b><small></small></div><span class="caps"></span></section>
+    <button id="b-view" class="ic" aria-label="Đổi góc nhìn"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>Từ trên</span></button>
+  </header>
+  <p id="banner" role="status"></p>
+  <footer class="bar">
+    <section class="plate" id="p-bot"><i></i><div><b></b><small></small></div><span class="caps"></span></section>
+    <nav>
+      <button id="b-undo" class="ic" aria-label="Lùi nước"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a6 6 0 010 9h-2"/></svg><span>Lùi</span></button>
+      <button id="b-hint" class="ic" aria-label="Gợi ý"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.500 11c.7.6 1 1.200 1 2h5c0-.8.3-1.400 1-2A6 6 0 0012 3z"/></svg><span>Gợi ý</span></button>
+      <button id="b-draw" class="ic" aria-label="Xin hoà"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg><span>Hoà</span></button>
+      <button id="b-quit" class="ic" aria-label="Đầu hàng"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg><span>Hàng</span></button>
+    </nav>
+  </footer>
+</div>
+
+<main id="home">
+  <div class="sheet">
+    <h1>Cờ Tướng Hồ Sen</h1>
+    <button id="h-resume" class="big soft" hidden>Chơi tiếp ván đang dở</button>
+    <div class="seg" id="h-mode" role="group" aria-label="Kiểu chơi"><button data-v="may">Với máy</button><button data-v="online">Online</button><button data-v="hai">Hai người, một máy</button></div>
+    <div id="for-online"><label for="h-name">Tên của bạn</label><input id="h-name" maxlength="20" autocomplete="nickname" placeholder="Khách"></div>
+    <div id="for-level"><span class="lb">Độ khó</span><div class="seg" id="h-level" role="group" aria-label="Độ khó"><button data-v="0">Dễ</button><button data-v="1">Vừa</button><button data-v="2">Khó</button><button data-v="3">Rất khó</button></div></div>
+    <div id="for-side"><span class="lb">Bạn cầm quân</span><div class="seg" id="h-side" role="group" aria-label="Bên"><button data-v="1" class="do">Đỏ, đi trước</button><button data-v="-1" class="xanh">Xanh, đi sau</button></div></div>
+    <button id="h-go" class="big">Vào chơi</button>
+    <div id="for-code"><label for="h-code">Hoặc nhập mã phòng của bạn bè</label><div class="row"><input id="h-code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="VD: 7KMPA"><button id="h-join">Vào phòng</button></div></div>
+    <p id="h-msg" role="alert"></p>
+  </div>
+</main>
+
+<dialog id="dlg"></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
