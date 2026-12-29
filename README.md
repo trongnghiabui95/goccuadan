@@ -45,7 +45,8 @@ Google cho [100 lượt tìm mỗi ngày](https://developers.google.com/youtube/
 `public/co-tuong/`: cờ tướng 3D, đánh với máy (4 độ khó), hai người một máy, hoặc online. Tạo phòng rồi gửi link `/co-tuong/#MÃ`; người thứ ba trở đi vào xem.
 
 - `js/luat.js`: luật cờ, trang và máy chủ dùng chung. Hết nước đi là thua, chiếu dai lặp thế ba lần xử thua, 60 nước mỗi bên không ăn quân thì hoà.
-- `js/may.js`: máy chơi, chạy trong Web Worker. `js/quan.js`: nhân vật. `js/danh.js`: đòn đánh. `js/canh.js`: khung cảnh, máy quay.
+- `js/may.js`: máy chơi, chạy trong Web Worker. `js/quan.js`: nạp mô hình và cử động nhân vật. `js/danh.js`: đòn đánh. `js/canh.js`: khung cảnh, máy quay.
+- `mau/`: mô hình và chất liệu, dựng bằng `scripts/co-tuong/dung.py` (Python + `bpy`) và `scripts/co-tuong/vat_lieu.py`. Đừng sửa tay, chạy lại script. Thân người lấy từ `public/nguoi/nam4-x.glb` (Microsoft Rocketbox, giấy phép MIT), giáp, mũ, vũ khí, thú và xe tự dựng.
 - `server/co-tuong.js`: phòng online qua WebSocket `/co-tuong/ws`. Phòng nằm trong bộ nhớ, khởi động lại là mất. Rớt mạng quá 90 giây giữa ván thì xử thua.
 
 ## Ba game chơi một mình
