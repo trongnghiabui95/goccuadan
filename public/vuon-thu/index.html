@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vườn Thú Vui Vãi</title>
+<meta name="description" content="Xây vườn thú 3D của riêng bạn: lát đường, dựng chuồng, thả thú, mở trò chơi, đón khách rồi treo máy ngắm vườn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Khung cảnh vườn thú"></canvas>
+<div id="bubbles" aria-hidden="true"></div>
+<div id="ui" hidden>
+  <header id="left">
+    <section class="card" id="purse"><b id="zooname"></b><span class="coin" id="coins">0</span></section>
+    <section class="card" id="mission" aria-live="polite"><div class="top"><small id="m-no"></small><em id="m-r"></em></div><b id="m-t"></b><div class="bar"><i id="m-bar"></i></div><small id="m-n"></small></section>
+    <canvas id="mini" class="card" width="176" height="176" aria-label="Bản đồ thu nhỏ"></canvas>
+  </header>
+  <section class="card" id="clock"><span id="sun" aria-hidden="true"></span><div><b id="time"></b><small id="part"></small></div>
+    <div class="seg" role="group" aria-label="Tốc độ"><button data-sp="0" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button data-sp="1">1x</button><button data-sp="2">2x</button><button data-sp="4">4x</button></div>
+  </section>
+  <button id="gate"><b></b><small></small></button>
+  <section class="card" id="right"><button id="stars" aria-label="Đánh giá vườn thú"></button><span id="n-g" title="Khách trong vườn"></span><span id="n-a" title="Số thú"></span>
+    <button class="ic" id="b-photo" aria-label="Chụp ảnh"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+    <button class="ic" id="b-sound" aria-label="Âm thanh"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16 9q3 3 0 6M18.5 6.5q5 5.500 0 11"/></svg></button>
+    <button class="ic" id="b-set" aria-label="Quản lý"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+  </section>
+  <div id="low"><button class="card" id="b-book"><b>Sổ tay động vật</b><small id="book-n"></small></button><button class="card" id="b-watch"><svg viewBox="0 0 24 24"><path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z"/><circle cx="12" cy="12" r="3"/></svg><b>Ngắm vườn</b></button></div>
+  <button id="b-build"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-3 1-4-4zM13.500 8.500L4 18l2 2 9.500-9.500"/></svg><span>Xây dựng</span></button>
+  <section class="card" id="shop" hidden>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="chips"></div>
+    <div id="cards"></div>
+    <p id="hint"></p>
+  </section>
+  <section class="card" id="info" hidden></section>
+  <div id="toasts" role="status"></div>
+</div>
+<dialog id="dlg"></dialog>
+<div id="load"><h1>Vườn Thú Vui Vãi</h1><div class="bar"><i id="l-bar"></i></div><p id="l-msg">Đang mời các bạn thú dậy…</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
