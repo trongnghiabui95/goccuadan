@@ -270,21 +270,24 @@ addEventListener('resize', pads);
 $('b-view').setAttribute('aria-pressed', !!opt.tren);
 
 // ---------- Vòng vẽ ----------
+const seen = new THREE.Frustum(), ball = new THREE.Sphere(), tmp = new THREE.Vector3(), mtx = new THREE.Matrix4();
 const clock = { t: performance.now(), sum: 0, n: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - clock.t) / 1000, dt = Math.min(raw, .05); clock.t = now;
   canh.update(dt);
+  if (canh.cine) { canh.cam.updateMatrixWorld(); seen.setFromProjectionMatrix(mtx.multiplyMatrices(canh.cam.projectionMatrix, canh.cam.matrixWorldInverse)); }
   const tall = innerHeight > innerWidth, size = tall ? .47 : .37, big = tall ? 1.28 : 1.12;
-  for (const q of men.values()) { q.pose(dt, canh.top, size, big); if (!q.busy) { q.tag.visible = !canh.cine; q.obj.visible = !canh.cine || q.obj.position.distanceTo(canh.cam.position) > 3.3; } }
+  for (const q of men.values()) { const o = q.obj.position; if (!q.busy) { q.tag.visible = !canh.cine; q.khuat = canh.cine && (o.distanceTo(canh.cam.position) < 3.3 || !!canh.che3?.(o)); q.obj.visible = q.an < .97 && (!canh.cine || seen.intersectsSphere(ball.set(tmp.set(o.x, .5, o.z), 1.5))); if (!q.obj.visible && !q.khuat) q.an = Math.min(q.an, .96); }
+    if (q.obj.visible) q.pose(dt, canh.top, size, big); else q.last = null; }
   last.forEach(m => { m.material.opacity = canh.cine ? .16 : .5; });
   const s = 1 + Math.sin(now / 180) * .07; danger.scale.setScalar(s); tips.forEach(t => t.scale.setScalar(s));
   canh.render();
-  if (raw < .2) { clock.sum += raw; if (++clock.n === 90) { if (clock.sum / 90 > .026) canh.slow(); clock.sum = clock.n = 0; } }
+  if (raw < .2) { clock.sum += raw; if (++clock.n === 90) { canh.slow(clock.sum / 90); clock.sum = clock.n = 0; } }
 }
-await napQuan(phone, k => { $('load-bar').style.width = k * 100 + '%'; }).catch(e => { $('load').textContent = 'Không tải được quân cờ. Bạn tải lại trang nhé.'; throw e; });
+await napQuan(k => { $('load-bar').style.width = k * 100 + '%'; }).catch(e => { $('load').textContent = 'Không tải được quân cờ. Bạn tải lại trang nhé.'; throw e; });
 $('load').remove(); $('home').hidden = false;
-apply(); layout(); canh.pad = { t: 20, b: 20 }; canh.look('xien', 1, 0); requestAnimationFrame(frame);
+apply(); layout(); canh.pad = { t: 20, b: 20 }; canh.look('xien', 1, 0); danh.warm(); requestAnimationFrame(frame);
 Promise.all([document.fonts.load('700 78px "Noto Serif TC"', Object.values(HAN).join('')), document.fonts.load('800 40px "Be Vietnam Pro"', 'Tướng Sĩ Mã Pháo Tốt Xe Tượng')]).then(() => document.fonts.ready).then(() => { quenChu(); for (const q of men.values()) q.relabel(); }).catch(() => {});
 if (/^#[A-Za-z0-9]{5}$/.test(location.hash)) { opt.mode = 'online'; $('h-mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'online')); showHome(); $('h-code').value = location.hash.slice(1).toUpperCase(); if (tokens()[$('h-code').value] || opt.name) joinCode($('h-code').value); else { $('h-go').hidden = $('for-side').hidden = true; $('h-msg').textContent = 'Ghi tên rồi bấm Vào phòng.'; } }
 

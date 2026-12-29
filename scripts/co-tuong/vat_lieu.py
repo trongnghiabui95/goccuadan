@@ -21,11 +21,13 @@ tone = np.array([.94, .86, .82])
 L.append((face * tone, face.mean(2))); L.append((hand * tone, hand.mean(2)))
 # 2 giáp phiến: hàng phiến so le, dây đan ngang
 rows, cols = 6, 8; r = v * rows; k = np.floor(r); c = u * cols + (k % 2) * .5; fr, fc = r % 1, c % 1
+ma = np.random.default_rng(5).random((rows, cols))[k.astype(int) % rows, np.floor(c).astype(int) % cols]
 d = np.minimum(np.minimum(fc, 1 - fc) * 1.1, np.where(fr > .5, .5 - np.hypot(fc - .5, (fr - .5) * 1), .5)); plate = np.clip(d * 9, 0, 1)
 h = plate * (.45 + .45 * fr); lace = (np.abs(fr - .2) < .055) & (np.abs(fc - .5) < .3); n = noise(S, 5, seed=1)
-h = np.where(lace, .95, h); L.append(grey(.25 + .55 * plate + .16 * (n - .5) + .12 * fr * plate + lace * .1, h))
+h = np.where(lace, .95, h); mon = np.clip(1 - np.abs(d - .09) * 22, 0, 1) * plate * np.clip(n * 2 - .5, 0, 1); xuoc = np.clip(noise(S, 5, 1, 14, 31) - .72, 0, 1) * 2.2 * plate
+L.append(grey(.2 + .5 * plate + .17 * (ma - .5) * plate + .2 * (n - .5) + .12 * fr * plate + lace * .12 + .3 * mon + .16 * xuoc, h + .05 * (n - .5) * plate - .05 * xuoc))
 # 3 vải
-w = .5 + .25 * np.sin(u * 2 * np.pi * 96) + .25 * np.sin(v * 2 * np.pi * 96); f = noise(S, 4, 1, 1, 2); L.append(grey(.72 + .1 * (w - .5) + .3 * (f - .5), .25 * w + .75 * f))
+w = .5 + .25 * np.sin(u * 2 * np.pi * 128) + .25 * np.sin(v * 2 * np.pi * 128); f = noise(S, 5, 1, 1, 2); nh = 1 - np.abs(noise(S, 4, 2, 1, 41) - .5) * 2; nh = np.clip((nh - .55) / .45, 0, 1)**1.5; L.append(grey(.66 + .05 * (w - .5) + .26 * (f - .5) + .16 * nh, .1 * w + .35 * f + .55 * nh))
 # 4 da thuộc
 n = noise(S, 7, 2, 2, 3); L.append(grey(.62 + .5 * (n - .5), n))
 # 5 thép
@@ -42,15 +44,14 @@ s = noise(S, 5, 14, 3, 13); L.append(grey(.72 + .07 * (s - .5) + .14 * (noise(S,
 c0 = np.zeros((S, S))
 for cx, cy, sc in [(0, 0, 1), (.5, .5, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1), (.5, 0, .45), (.5, 1, .45), (0, .5, .45), (1, .5, .45)]:
     x, y = (u - cx) / sc, (v - cy) / sc; rr, t = np.hypot(x, y), np.arctan2(y, x); p = .13 + .065 * np.abs(np.cos(t * 4)); c0 = np.maximum(c0, np.clip((.012 - np.abs(rr - p)) * 120, 0, 1)); c0 = np.maximum(c0, np.clip((.045 - rr) * 90, 0, 1)); c0 = np.maximum(c0, np.clip((.008 - np.abs(rr - .075)) * 120, 0, 1))
-L.append(grey(.5 + .1 * (w - .5) + .5 * c0, .3 * w + .6 * c0))
+L.append(grey(.5 + .05 * (w - .5) + .14 * (f - .5) + .5 * c0, .12 * w + .6 * c0))
 # 11 tóc, bờm
 s = noise(S, 6, 24, 1, 15); L.append(grey(.35 + .7 * (s - .3), s))
 # 12 đồng chạm
 n = noise(S, 6, 2, 2, 16); band = (np.abs((v * 6) % 1 - .5) > .42); L.append(grey(.62 + .45 * (n - .5) + band * .14, .4 * n + band * .5))
+Image.open(here + '/public/nguoi/nam4.webp').convert('RGB').crop((1024, 0, 2048, 1024)).save(out + '/mat.webp', quality=88)
 C = np.concatenate([l[0] for l in L]); H = np.concatenate([l[1] for l in L])
-for q, t in ((512, ''), (256, '-s')):
-    im = Image.fromarray((np.clip(C, 0, 1) * 255).astype('uint8')); hi = Image.fromarray((H * 255).astype('uint8')); z = (q, q * len(L))
-    im.resize(z, Image.LANCZOS).save(f'{out}/mau{t}.webp', quality=82); hi.resize(z, Image.LANCZOS).save(f'{out}/go{t}.webp', quality=78)
+im = Image.fromarray((np.clip(C, 0, 1) * 255).astype('uint8')); im.save(f'{out}/mau.webp', quality=88); Image.fromarray((H * 255).astype('uint8')).save(f'{out}/go.webp', quality=85)
 # mặt đất: đất nện, sỏi, vết nứt; và lá tre, lá cọ
 N = 1024; a = noise(N, 7, 1, 1, 20); b = noise(N, 6, 6, 6, 21); e = noise(N, 5, 2, 2, 22); g = np.zeros((N, N))
 yy, xx = np.mgrid[0:N, 0:N]

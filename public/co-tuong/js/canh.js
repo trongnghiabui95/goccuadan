@@ -20,9 +20,15 @@ function cao(x, z) {
   const d = Math.abs(z - song(x)) - rong(x), out = step(5, 12, Math.hypot(x * .95, z * .85));
   return THREE.MathUtils.lerp(-.42, hill(x, z) * out * .55, step(-.12, .3, d));
 }
-const GLSL = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-  float fb(vec2 p){return vn(p)*.5+vn(p*2.1+7.)*.27+vn(p*4.3+3.)*.15+vn(p*9.+5.)*.08;}
+// Nhiễu vẽ sẵn vào ảnh, nhẹ hơn nhiều so với tính từng điểm ảnh trên điện thoại
+const NOISE = (() => {
+  const N = 256, r = (s => () => (s = (s * 48271) % 2147483647) / 2147483647)(77), d = new Uint8Array(N * N * 4), a = new Float32Array(N * N);
+  for (const [n, k] of [[32, .5], [64, .27], [128, .15], [256, .08]]) { const g = Float32Array.from({ length: n * n }, r); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, f = smooth(u - i), h = smooth(v - j), G = (X, Y) => g[(Y % n) * n + X % n]; a[y * N + x] += k * ((G(i, j) * (1 - f) + G(i + 1, j) * f) * (1 - h) + (G(i, j + 1) * (1 - f) + G(i + 1, j + 1) * f) * h); } }
+  a.forEach((v, i) => { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v * 255; d[i * 4 + 3] = 255; });
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return { value: t };
+})();
+const GLSL = `uniform sampler2D nhieu;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float fb(vec2 p){return texture2D(nhieu,p/32.).r;}
   float song(float x){float a=max(0.,abs(x)-5.5);return sin(a*.16)*a*.16*(x>0.?1.:-1.);}
   float rong(float x){return .5+max(0.,abs(x)-5.)*.1;}`;
 
@@ -58,7 +64,7 @@ export class Canh {
   constructor(canvas, small) {
     this.small = small;
     const r = this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.dpr = Math.min(devicePixelRatio || 1, 2); r.setPixelRatio(this.dpr);
+    this.dpr = Math.min(devicePixelRatio || 1, small ? 2.5 : 2); r.setPixelRatio(this.dpr);
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog('#fff', 24, 75);
     this.cam = new THREE.PerspectiveCamera(32, 1, .5, 190);
@@ -68,7 +74,7 @@ export class Canh {
     const d = this.sun = new THREE.DirectionalLight(); d.position.set(-8, 11, 6); d.castShadow = true;
     Object.assign(d.shadow.camera, { left: -8, right: 8, top: 7.5, bottom: -7.5, near: 2, far: 32 }); d.shadow.mapSize.setScalar(small ? 2048 : 3072);
     d.shadow.bias = -.0004; d.shadow.normalBias = .018; d.shadow.radius = 2; s.add(d);
-    this.che = []; this.fx = []; this.gio = { value: 0 }; this.view = 'xien'; this.side = 1; this.top = 0;
+    this.che = []; this.fx = []; this.rung = { x: 0, y: 0 }; this.gio = { value: 0 }; this.view = 'xien'; this.side = 1; this.top = 0;
     this.world(); this.setTime('ngay');
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -83,7 +89,7 @@ export class Canh {
     g.computeVertexNormals();
     const ground = new THREE.MeshStandardMaterial({ roughness: .95 }), dat = { value: tex('dat.webp', true) }, go = { value: tex('dat-go.webp') };
     ground.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { dat, go });
+      Object.assign(sh.uniforms, { dat, go, nhieu: NOISE });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp=position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 wp;uniform sampler2D dat,go;' + GLSL).replace('#include <map_fragment>', `
         vec2 w=wp.xz;float d=abs(w.y-song(w.x))-rong(w.x),n=fb(w*.9),n2=fb(w*3.7+9.);
@@ -106,7 +112,7 @@ export class Canh {
 
     // Sông
     this.water = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { t: T, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, f: { value: new THREE.Color() }, r: { value: new THREE.Vector2(24, 75) }, sun: { value: new THREE.Vector3(-8, 11, 6).normalize() }, sc: { value: new THREE.Color() } },
+      uniforms: { nhieu: NOISE, t: T, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, f: { value: new THREE.Color() }, r: { value: new THREE.Vector2(24, 75) }, sun: { value: new THREE.Vector3(-8, 11, 6).normalize() }, sc: { value: new THREE.Color() } },
       vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: GLSL + `uniform float t;uniform vec3 a,b,f,sun,sc;uniform vec2 r;varying vec3 w;
         float hh(vec2 p){return fb(p*vec2(1.6,3.2)+vec2(-t*.45,0.))+.6*fb(p*vec2(3.1,5.)+vec2(-t*.7,t*.12));}
@@ -123,7 +129,7 @@ export class Canh {
     const river = new THREE.Mesh(wg, this.water); river.position.y = -.12; river.frustumCulled = false; s.add(river);
 
     // Bầu trời có mây mỏng
-    this.sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, n: { value: 0 }, sc: this.water.uniforms.sc, sun: this.water.uniforms.sun },
+    this.sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { nhieu: NOISE, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, n: { value: 0 }, sc: this.water.uniforms.sc, sun: this.water.uniforms.sun },
       vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: GLSL + `uniform vec3 a,b,sc,sun;uniform float n;varying vec3 p;
         void main(){vec3 d=normalize(p);vec3 c=mix(b,a,smoothstep(0.,.5,d.y));vec2 q=d.xz/(max(d.y,0.)+.18);float m=smoothstep(.48,.78,fb(q*1.3+3.))*smoothstep(.02,.25,d.y);c=mix(c,mix(b,vec3(1),.5*(1.-n)),m*.6);
@@ -260,7 +266,7 @@ export class Canh {
     if (s0.phi < .05) { s0.theta = s1.theta; dth = 0; }
     return this.tween(time, k => {
       if (this.flying !== id) return;
-      k = smooth(k); o.target.lerpVectors(a0, at, k);
+      k = k * k * k * (k * (k * 6 - 15) + 10); o.target.lerpVectors(a0, at, k);
       this.cam.position.setFromSphericalCoords(s0.radius + (s1.radius - s0.radius) * k, Math.max(.015, s0.phi + (s1.phi - s0.phi) * k), s0.theta + dth * k).add(o.target);
       this.cam.lookAt(o.target);
     }).then(() => { if (this.flying === id) { this.flying = null; o.enabled = !this.cine; } });
@@ -279,10 +285,18 @@ export class Canh {
   }
   render() {
     for (const m of this.che) m.visible = !this.cine;
-    // Điện thoại vẽ lại bóng đổ cách một khung hình cho nhẹ
-    if (this.small) { this.gl.shadowMap.autoUpdate = false; this.gl.shadowMap.needsUpdate = (this.nhip = !this.nhip); }
-    this.gl.render(this.scene, this.cam);
+    // Điện thoại vẽ lại bóng đổ cách một khung hình cho nhẹ, lúc đánh nhau thì vẽ đủ vì ít quân trong khung
+    if (this.small) { this.gl.shadowMap.autoUpdate = false; this.gl.shadowMap.needsUpdate = (this.nhip = !this.nhip) || this.cine; }
+    // Rung máy là độ lệch riêng, không làm trôi đường bay của máy quay
+    const p = this.cam.position, x = this.rung.x, y = this.rung.y; p.x += x; p.y += y; this.gl.render(this.scene, this.cam); p.x -= x; p.y -= y;
   }
-  // Máy yếu thì giảm độ nét thay vì giật
-  slow() { if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .25); this.gl.setPixelRatio(this.dpr); this.gl.setSize(this.w, this.h, false); return true; } return false; }
+  // Máy yếu thì giảm độ nét một chút. Giảm rồi mà không nhanh hơn (ví dụ iPhone đang tiết kiệm pin, khoá 30 hình/giây) thì trả lại cho nét
+  slow(avg) {
+    if (this.stay || this.cine) return;
+    if (this.was && avg > this.was.avg * .92) { this.stay = true; this.dpr = this.was.dpr; }
+    else if (avg <= .026) { this.was = null; return; }
+    else if (this.dpr > 1.5) { this.was = { avg, dpr: this.dpr }; this.dpr = Math.max(1.5, this.dpr - .5); }
+    else return;
+    this.gl.setPixelRatio(this.dpr); this.gl.setSize(this.w, this.h, false);
+  }
 }
