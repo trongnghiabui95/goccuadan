@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 const lookup = async (id) => ({ title: 'Bài ' + id });
 
-test('máy chủ phục vụ vũ trường, hai game cũ và link cũ', async () => {
+test('máy chủ phục vụ vũ trường, các game ở góc và link cũ', async () => {
   const { stop, port } = await startServer(0, { lookup });
   try {
     const base = `http://localhost:${port}`;
@@ -19,7 +19,7 @@ test('máy chủ phục vụ vũ trường, hai game cũ và link cũ', async ()
     for (const f of ['/js/main.js', '/style.css', '/vendor/three/build/three.module.js', '/vendor/three/examples/jsm/objects/Reflector.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
     const links = [...home.match(/<nav id="games"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(links, ['nha-hang-vui-vai/', 'nuoi-ca/']);
+    assert.deepEqual(links, ['nha-hang-vui-vai/', 'nuoi-ca/', 'vuon-thu/']);
     for (const link of links) assert.equal((await fetch(`${base}/${link}`)).status, 200, link);
 
     const game = await (await fetch(base + '/nha-hang-vui-vai/')).text();

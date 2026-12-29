@@ -40,12 +40,13 @@ Nhân vật và điệu nhảy lấy từ [Microsoft Rocketbox](https://github.c
 
 Google cho [100 lượt tìm mỗi ngày](https://developers.google.com/youtube/v3/determine_quota_cost); tên đã tìm rồi không tốn thêm lượt. Không đưa khoá vào mã nguồn. Thiếu khoá thì vẫn dán link được.
 
-## Hai game cũ
+## Ba game chơi một mình
 
-Vẫn chơi được, tiến trình đã lưu còn nguyên. Vào từ góc trên của màn hình chọn nhân vật:
+Vào từ góc trên của màn hình chọn nhân vật, tiến trình lưu trong trình duyệt:
 
 - `public/nha-hang-vui-vai/`: Nhà Hàng Vui Vãi
 - `public/nuoi-ca/`: Bể Cá Vui Vãi
+- `public/vuon-thu/`: Vườn Thú Vui Vãi
 
 ### Nhà Hàng Vui Vãi (bản thử)
 
@@ -69,6 +70,21 @@ Game quản lý nhà hàng 3D chơi một mình trên trình duyệt, kiểu iso
 - Tiến trình tự lưu trong trình duyệt (localStorage), mỗi máy và mỗi trình duyệt một quán riêng.
 
 Toàn bộ game nằm trong một file: `public/nha-hang-vui-vai/index.html` (Three.js tải từ CDN jsDelivr).
+
+### Vườn Thú Vui Vãi (bản thử)
+
+Game xây vườn thú 3D: lát đường, quây chuồng theo 4 môi trường sống, thả 18 loài thú, trồng cây, mở quán, đón khách, làm 24 nhiệm vụ. Có ngày đêm, đèn đường, sổ tay động vật, bản đồ nhỏ. Chơi bằng chuột hoặc cảm ứng.
+
+| Chỗ | Việc |
+| --- | --- |
+| `public/vuon-thu/js/data.js` | Giá tiền, loài thú, món đồ, nhiệm vụ, lời khách nói |
+| `public/vuon-thu/js/sim.js` | Luật chơi, không dính tới hình |
+| `public/vuon-thu/js/world.js`, `props.js`, `ground.js`, `light.js`, `creatures.js` | Cảnh 3D, đồ đạc, mặt đất, đèn, thú và người |
+| `public/vuon-thu/js/main.js`, `ui.js`, `sound.js` | Thao tác, giao diện, âm thanh tự tổng hợp |
+| `public/vuon-thu/thu/` | Mô hình thú và người, tạo bằng `node scripts/vuon-thu/nan-thu.js` |
+| `public/vuon-thu/cay/` | Cây, bụi, đá, tạo bằng `scripts/vuon-thu/cay.py` |
+
+Thú và người tự dựng bằng code. Cây, bụi và đá lấy từ Stylized Nature MegaKit của [Quaternius](https://quaternius.com), giấy phép CC0.
 
 ## Chạy trên máy
 
@@ -98,4 +114,4 @@ Mỗi lần đẩy code mới lên nhánh đó, Render tự deploy lại. Gói F
 
 ## GitHub Pages
 
-GitHub Pages chỉ chạy được trang tĩnh nên chỉ chơi được hai game cũ. Vũ trường cần máy chủ, hãy dùng Render.
+GitHub Pages chỉ chạy được trang tĩnh nên chỉ chơi được Nhà Hàng Vui Vãi và Bể Cá Vui Vãi. Vũ trường và Vườn Thú Vui Vãi cần máy chủ, hãy dùng Render.
