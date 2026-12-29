@@ -174,11 +174,14 @@ $('say').onsubmit = (e) => {
   if (ws?.readyState !== 1) return notice('Đang mất kết nối, tin chưa gửi được.');
   send({ type: 'chat', text }); $('text').value = '';
 };
-for (const b of $('tabs').children) b.onclick = () => {
-  $('side').dataset.tab = b.dataset.tab;
-  for (const o of $('tabs').children) o.setAttribute('aria-selected', o === b);
-  if (b.dataset.tab === 'talk') { unread = 0; drawUnread(); $('chat').scrollTop = $('chat').scrollHeight; }
-};
+// Chat và hàng chờ thay nhau dùng cả phần dưới của cột, nên hàng chờ dài mấy cũng không lấn chỗ chat
+for (const b of $('tabs').children) b.onclick = () => openTab(b.dataset.tab);
+function openTab(tab) {
+  $('side').dataset.tab = tab;
+  for (const o of $('tabs').children) o.setAttribute('aria-selected', o.dataset.tab === tab);
+  if (tab === 'talk') { unread = 0; drawUnread(); $('chat').scrollTop = $('chat').scrollHeight; }
+}
+openTab(matchMedia('(max-width:860px), (max-height:520px)').matches ? 'music' : 'talk');
 
 // ---- nhạc ----
 function drawMusic() {

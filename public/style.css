@@ -27,7 +27,9 @@ ol{list-style:none;margin:0;padding:0}
 #dances{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
 #dances button{flex:none;font-weight:600;padding:0 13px}
 /* Máy tính: hàng trên là điệu nhảy, hàng dưới là sân khấu và kỹ năng */
-@media(min-width:861px) and (min-height:521px){#moves{flex-wrap:wrap;gap:6px 12px}#dances{flex-wrap:wrap;order:-1;flex:1 0 100%}#dances button{font-size:15px;padding:0 9px}}
+@media(min-width:861px) and (min-height:521px){#moves{flex-wrap:wrap;gap:6px 12px}#dances{flex-wrap:wrap;order:-1;flex:1 0 100%}#dances button{font-size:15px;padding:0 9px}
+  /* Sáu nút chiêu luôn nằm một hàng: chật thì chữ nhỏ lại, chật nữa thì chữ xuống dưới biểu tượng */
+  #skills{container:skills/inline-size}}
 #dances button[aria-checked=true]{background:var(--mint);color:var(--ink)}
 
 #skills{display:flex;flex-wrap:wrap;gap:6px;flex:1}
@@ -44,6 +46,9 @@ ol{list-style:none;margin:0;padding:0}
 #skills .ready{animation:ready .5s ease-out}
 @keyframes turn{from{--turn:0deg}to{--turn:360deg}}
 @keyframes ready{from{box-shadow:0 0 0 0 var(--c),inset 0 0 0 30px color-mix(in srgb,var(--c) 60%,transparent)}to{box-shadow:0 0 0 10px transparent,inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}}
+@container skills (max-width:830px){#skills{flex-wrap:nowrap}#skills button{gap:6px;padding:0 9px 0 5px;font-size:14px;white-space:nowrap}}
+@container skills (max-width:720px){#skills button{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:4px 0;font-size:12px;line-height:1.1}#skills i{width:32px;height:32px}}
+@container skills (max-width:400px){#skills span{position:absolute;clip-path:inset(50%)}}   /* tên chiêu vẫn đọc được cho trình đọc màn hình */
 #skill-btn{display:none;flex:none;background:var(--gold);color:var(--ink);padding:0 12px}
 #dance-box{display:none;flex:1;min-width:0;align-items:center;gap:8px;min-height:44px;padding-left:14px;border-radius:10px;background:var(--mint);color:var(--ink);font-weight:600}
 #dance-pick{flex:1;min-width:0;min-height:44px;border:0;padding:0 10px 0 0;background:none;color:var(--ink);font:inherit;font-weight:700}
@@ -56,8 +61,18 @@ ol{list-style:none;margin:0;padding:0}
   #skills button{flex-direction:column;justify-content:center;gap:3px;padding:5px 0;min-width:0;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap;line-height:1.1;box-shadow:none;background:none}#skills i{width:38px;height:38px}}
 
 #side{grid-area:side;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--velvet);border-left:1px solid var(--line)}
-#tabs{display:none}
-#music{display:flex;flex-direction:column;gap:10px;padding:16px;flex:0 1 auto;max-height:58%;min-height:0;border-bottom:1px solid var(--line)}
+#songs{display:contents}
+#tabs{order:1;flex:none;display:flex;margin-top:12px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;padding:0 6px;border-radius:0;background:none;color:var(--dim);white-space:nowrap}
+#tabs button[aria-selected=true]{color:var(--text);box-shadow:inset 0 -3px var(--gold)}
+#tabs .small{display:none}
+#tabs span{font-weight:400;color:var(--dim)}
+#tabs #queue-n:not(:empty),#tabs #unread{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--gold);color:var(--ink);font-size:13px;font-weight:700;line-height:20px}
+#tabs #unread{background:var(--red)}
+#side:not([data-tab=talk]) #talk,#side[data-tab=talk] #music{display:none}
+#now{padding:16px 16px 0}
+#add{padding:12px 16px 0}
+#music{order:2;flex:1;min-height:0;padding:8px 16px;overflow-y:auto;overscroll-behavior:contain}
 #now p{margin:0}
 #now-title{font-weight:700;font-size:18px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #now-by,#queue small{color:var(--dim);font-size:14px}
@@ -65,21 +80,21 @@ ol{list-style:none;margin:0;padding:0}
 #video-state{color:var(--dim);font-size:14px}
 #unblock,#reload{background:var(--gold);color:var(--ink)}
 #skip.on{background:var(--red);color:var(--ink)}
-#add label{display:block;font-weight:700;margin-bottom:6px}
+#add label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #add button,#say button{background:var(--gold);color:var(--ink);flex:none}
-#queue{overflow-y:auto;min-height:44px;counter-reset:q}
+#queue{counter-reset:q}
 #queue li{counter-increment:q;display:flex;align-items:center;gap:10px;padding:6px 0;min-height:44px}
 #queue li:not(.empty)::before{content:counter(q);flex:none;width:1.4em;text-align:right;color:var(--gold);font-weight:700}
 #queue li.empty{color:var(--dim);font-size:14px}
 #queue div{flex:1;min-width:0}
-#queue b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queue b{font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #queue small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #queue button{padding:0 12px;font-size:14px}
-#talk{display:flex;flex-direction:column;gap:10px;padding:16px;flex:1;min-height:0}
+#talk{order:2;display:flex;flex-direction:column;gap:10px;padding:10px 16px 16px;flex:1;min-height:0}
 #chat{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
 #chat li{padding:3px 0;overflow-wrap:anywhere}
 #chat b{margin-right:6px}
-#chat .system{color:var(--dim);font-size:14px}
+#chat .system{color:var(--dim);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #notice{position:absolute;left:12px;right:12px;bottom:76px;margin:0;padding:12px 14px;border-radius:10px;background:var(--text);color:var(--ink);font-weight:600}
 
 #door{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:28px;padding:24px 16px;background:radial-gradient(90% 60% at 50% 0,#46107a 0,#1e0a38 55%,var(--night) 100%)}
@@ -108,26 +123,25 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 @media(max-width:560px){.card{flex-direction:column;gap:4px}.fields{width:100%}#preview{width:135px;height:150px}#door{gap:8px;padding-top:calc(74px + env(safe-area-inset-top))}#games{left:12px}#games a{flex:1;min-width:0;font-size:13px;line-height:1.2;padding-right:6px;gap:8px}}
 @media(max-height:620px) and (min-width:561px){#door{padding-top:70px;gap:12px}#door h1{font-size:30px}#door h1 br{display:none}}
 
+/* Màn hình nhỏ: thẻ nằm trên cùng, phần đang phát và ô thêm bài thuộc thẻ bài hát, cả thẻ cuộn chung */
+@media(max-width:860px),(max-height:520px){
+  #tabs{order:0;margin-top:0}
+  #tabs [data-tab=music]{order:-1}#tabs .wide{display:none}#tabs .small{display:inline}
+  #songs{order:1;flex:1;min-height:0;display:block;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px}
+  #side[data-tab=talk] #songs{display:none}
+  #now,#music{padding:0}#add{padding:10px 0 6px}#music{overflow:visible}
+  #talk{padding:10px 12px}
+  #now-title{font-size:16px;-webkit-line-clamp:1}
+  #now-bar{margin-top:6px}
+}
 @media(max-width:860px) and (orientation:portrait){
   #club{grid-template:"scene" minmax(min(400px,100dvh - 215px),2fr) "moves" auto "side" minmax(0,1fr) / minmax(0,1fr)}
   #moves{padding:8px 10px}
   #side{border-left:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-  #tabs{display:flex;flex:none}
-  #tabs button{flex:1;border-radius:0;background:none;color:var(--dim)}
-  #tabs button[aria-selected=true]{color:var(--text);box-shadow:inset 0 -3px var(--gold)}
-  #unread{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:var(--ink);font-size:13px;line-height:20px}
-  #music,#talk{flex:1;max-height:none;border:0;padding:10px 12px}
-  #now-title{font-size:16px;-webkit-line-clamp:1}
-  #now-bar{margin-top:6px}
-  #add label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  #music{overflow-y:auto}
-  #queue{overflow:visible}
-  #talk h2{display:none}
-  #side:not([data-tab=talk]) #talk,#side[data-tab=talk] #music{display:none}
   #notice{bottom:auto;top:52px}
 }
 @media(max-height:520px) and (orientation:landscape){
   #club{grid-template-columns:minmax(0,1fr) 280px}
   #moves{padding:4px 10px}
-  #music{padding:10px;overflow-y:auto}#talk{padding:10px}#queue{overflow:visible}
+  #tabs button{font-size:14px}
 }
