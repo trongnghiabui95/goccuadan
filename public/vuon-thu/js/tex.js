@@ -38,6 +38,7 @@ export function makeTextures(aniso) {
     go: f(courses({ rows: 8, w0: 200, w1: 320, gap: 4, rad: 2, base: '#4a3421', seed: 21, amt: 0.3, tone: (r) => hsl(29 + r() * 6, 32 + r() * 10, 44 + r() * 12) })),
     co: f(plain(['#4a6b2e', '#5b7d38', '#6b8c42', '#7e9a50'], 3, 0.2, (x, r) => { for (let i = 0; i < 5200; i++) { const a = r() * S, b = r() * S, h = 5 + r() * 9; x.strokeStyle = ['rgba(150,178,92,.3)', 'rgba(52,88,30,.32)', 'rgba(112,158,58,.34)'][i % 3]; x.lineWidth = 1.2; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (r() - 0.5) * 7, b - h); x.stroke(); } })),
     cat: f(plain(['#a98650', '#bd9a60', '#cbaa70', '#d8bb84'], 8, 0.16, (x, r) => { for (let i = 0; i < 520; i++) { x.fillStyle = i % 2 ? 'rgba(96,72,38,.25)' : 'rgba(240,222,180,.3)'; x.beginPath(); x.ellipse(r() * S, r() * S, 1 + r() * 2.6, 1 + r() * 1.6, r() * 3, 0, 7); x.fill(); } })),
+    nhua: f(plain(['#55565b', '#5f6066', '#68696e', '#727277'], 27, 0.22)),
     tuyet: f(plain(['#d3e0ee', '#e4edf6', '#eff5fa', '#fbfdff'], 13, 0.03)),
     bun: f(plain(['#4b5a30', '#61713a', '#74824a', '#7f7a4c'], 17, 0.2)),
   };

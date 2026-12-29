@@ -128,7 +128,7 @@ export class Zoo {
     const e = this.animalError(sp, h); if (e) return e;
     return this.act(SPECIES[sp].cost, () => { this.born(sp, sex, h, 3); });
   }
-  born(sp, sex, h, age) { const a = { id: this.s.next++, sp, sex, hab: h.id, age, name: pick(NAMES, this.rand) }; this.s.animals.push(a); if (!this.s.seen.includes(sp)) { this.s.seen.push(sp); this.emit('new', { sp }); } return a; }
+  born(sp, sex, h, age) { const a = { id: this.s.next++, sp, sex, hab: h.id, age, name: pick(NAMES, this.rand) }; this.s.animals.push(a); if (!this.s.seen.includes(sp)) { this.s.seen.push(sp); this.emit('new', { sp, hab: h.id }); } return a; }
   // Phá: đường hoàn đủ, đồ và chuồng hoàn một nửa
   remove(x, z) {
     const w = this.what(x, z);
@@ -225,7 +225,8 @@ export class Zoo {
     const L = []; for (const w of GUESTS[type].who) { const kind = pick(w, this.rand); if (kind) L.push(this.enter(type, kind, L[0], L.length)); } if (type === 'vip') { this.s.stats.vip = (this.s.stats.vip ?? 0) + 1; this.emit('vip', { g: L[0] }); } return L;
   }
   enter(type = 'le', kind = 'nam', lead = null, n = 0) {
-    const r = this.rand, d = GUESTS[type], g = { id: this.gid++, type, kind, lead, x: GATE.x + r() * 0.6, z: GATE.z + 1.4 + n * 0.3, ox: (r() - 0.5) * 0.7, oz: (r() - 0.5) * 0.7, ang: Math.PI, v: (0.62 + r() * 0.2) * (d.v ?? 1) * (lead ? 1.1 : 1), state: 'pick', wait: 0, mood: 68, seen: [], need: { doi: r() * 40, khat: r() * 40, met: r() * 20, wc: r() * 30, qua: r() * 30, vui: 20 + r() * 45 }, stay: 5 + (d.stay ?? 0) + Math.floor(r() * 5), said: 0, step: 0, seed: r(), balloon: !!d.balloon && kind === 'be' && r() < 0.6 };
+    const r = this.rand, d = GUESTS[type], g = { id: this.gid++, type, kind, lead, x: GATE.x + r() * 0.6, z: GATE.z + 6.5 + n * 0.3, ox: (r() - 0.5) * 0.7, oz: (r() - 0.5) * 0.7, ang: Math.PI, v: (0.62 + r() * 0.2) * (d.v ?? 1) * (lead ? 1.1 : 1), state: 'vao', wait: 0, mood: 68, seen: [], need: { doi: r() * 40, khat: r() * 40, met: r() * 20, wc: r() * 30, qua: r() * 30, vui: 20 + r() * 45 }, stay: 5 + (d.stay ?? 0) + Math.floor(r() * 5), said: 0, step: 0, seed: r(), balloon: !!d.balloon && kind === 'be' && r() < 0.6 };
+    g.next = [GATE.x + 0.5 + g.ox, GATE.z + 0.8]; g.x = GATE.x + 1 + (r() - 0.5) * 1.9; // từ sân trước đi vào cổng
     this.guests.push(g); this.s.stats.guests++; this.count('guests', 1); this.earn(this.s.price * d.pay, g.x, g.z); return g;
   }
   // Người trong nhóm đi theo trưởng nhóm
@@ -237,7 +238,7 @@ export class Zoo {
   tileOf(g) { return [clamp(Math.floor(g.x), 0, N - 1), clamp(Math.floor(g.z), 0, N - 1)]; }
   say(g, k, p = 1) { if (this.rand() < p && this.s.t - g.said > 25) { g.said = this.s.t; this.emit('say', { g, text: pick(SAY[k], this.rand) }); } }
   choose(g) {
-    const [x, z] = this.tileOf(g), late = this.s.t % DAY_MIN > CLOSE - 40 || this.hour < 6, near = (k) => this.field(k)[at(x, z)];
+    const [x, z] = this.tileOf(g), late = this.s.t % DAY_MIN > CLOSE - 55 || this.hour < 6, near = (k) => this.field(k)[at(x, z)];
     if (g.lead && !late && this.s.open) return this.follow(g); g.trip = (g.trip ?? 0) + 1;
     if (late || !this.s.open || g.stay <= 0 || g.mood < 18) { g.state = 'go'; g.to = 'gate'; g.leaving = true; if (g.mood > 60) this.say(g, 'bye', 0.4); return; }
     const urgent = Object.entries(g.need).filter(([, v]) => v > 62).sort((a, b) => b[1] - a[1]);
@@ -261,7 +262,7 @@ export class Zoo {
     const [x, z] = this.tileOf(g);
     if (g.next && Math.hypot(g.next[0] - g.x, g.next[1] - g.z) > 0.12) { this.walk(g, sec); return; }
     g.next = null;
-    if (g.state === 'exit') { g.gone = true; return; }
+    if (g.state === 'exit') { g.gone = true; return; } if (g.state === 'vao') { g.state = 'pick'; return; }
     if (g.state === 'stroll') {
       const O = DIR.map(([a, b]) => [x + a, z + b]).filter(([a, b]) => this.isPath(a, b)), F = O.filter(([a, b]) => !g.last || a !== g.last[0] || b !== g.last[1]);
       if (!O.length || g.left-- <= 0) { g.state = 'pick'; return; } const t = pick(F.length ? F : O, r); g.last = [x, z]; this.aim(g, ...t); this.say(g, 'walk', 0.05); return;
@@ -282,7 +283,7 @@ export class Zoo {
   walk(g, sec) { const dx = g.next[0] - g.x, dz = g.next[1] - g.z, d = Math.hypot(dx, dz), m = Math.min(d, g.v * sec); g.x += dx / d * m; g.z += dz / d * m; g.walk = 1; g.step += m; g.face = Math.atan2(dx, dz); }
   arrive(g, x, z) {
     g.spot = null;
-    if (g.to === 'gate') { g.state = 'exit'; g.next = [GATE.x + 0.5 + g.ox, GATE.z + 2]; this.s.mood += (g.mood - this.s.mood) * 0.04; return; }
+    if (g.to === 'gate') { g.state = 'exit'; g.next = [GATE.x + 1 + g.ox * 2.6, GATE.z + 6.5]; this.s.mood += (g.mood - this.s.mood) * 0.04; return; }
     const id = +g.to.slice(1);
     if (g.to[0] === 'h') { const h = this.hab(id); g.wait = (4 + this.rand() * 7) * (GUESTS[g.type].look ?? 1); g.face = Math.atan2(clamp(g.x, h.x + 1, h.x + h.w - 1) - g.x, clamp(g.z, h.z + 1, h.z + h.h - 1) - g.z); g.look = id; const j = this.joy(h); this.say(g, j.v < 45 ? 'sad' : this.animalsIn(h).some((a) => a.rare) && this.rand() < 0.5 ? 'rare' : SAY[g.type] && this.rand() < 0.5 ? g.type : 'look', 0.35); }
     else {
