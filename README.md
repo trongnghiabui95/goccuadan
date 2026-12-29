@@ -73,7 +73,7 @@ Toàn bộ game nằm trong một file: `public/nha-hang-vui-vai/index.html` (Th
 
 ### Vườn Thú Vui Vãi (bản thử)
 
-Game vườn thú 3D để treo máy cho vui: lát đường, quây chuồng theo 4 môi trường sống, thả 28 loài thú, trồng cây, mở quán, dựng 6 trò chơi (vòng quay, đu quay ngựa gỗ, thuyền thiên nga, tàu hoả chạy quanh vườn, sân khấu, nhà nhún), đón 8 kiểu khách, làm 31 nhiệm vụ. Nhân viên tự lo cho thú ăn và dọn chuồng, đi vắng vườn vẫn để dành xu (tối đa 8 giờ mỗi lần), thú con đôi khi có màu lông hiếm. Nút Ngắm vườn cho máy quay tự đi quanh vườn. Có ngày đêm, đèn đường, sổ tay động vật, bản đồ nhỏ. Chơi bằng chuột hoặc cảm ứng.
+Game vườn thú 3D để treo máy cho vui: lát đường, quây chuồng theo 4 môi trường sống, thả 28 loài thú, trồng cây, mở quán, dựng 6 trò chơi (vòng quay, đu quay ngựa gỗ, thuyền thiên nga, tàu hoả chạy quanh vườn, sân khấu, nhà nhún), đón 8 kiểu khách, làm 31 nhiệm vụ. Nhân viên tự lo cho thú ăn và dọn chuồng, đi vắng vườn vẫn để dành xu (tối đa 8 giờ mỗi lần), thú con đôi khi có màu lông hiếm. Nút Ngắm vườn cho máy quay tự đi quanh vườn. Mỗi tối có pháo hoa, có nhạc nền tắt được trong phần quản lý. Có ngày đêm, đèn đường, sổ tay động vật, bản đồ nhỏ. Chơi bằng chuột hoặc cảm ứng.
 
 | Chỗ | Việc |
 | --- | --- |

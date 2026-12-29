@@ -12,7 +12,7 @@ import { makeTextures } from './tex.js';
 import { makeProps } from './props.js';
 import { World, itemKind } from './world.js';
 import { UI } from './ui.js';
-import { play, wake, ambient } from './sound.js';
+import { play, wake, ambient, music } from './sound.js';
 
 const KEY = 'vuonthuvuivai-v1', $ = (id) => document.getElementById(id), canvas = $('c');
 const phone = matchMedia('(pointer:coarse)').matches, qual = localStorage.getItem('vuonthu-dohoa') ?? (phone ? 'thap' : 'vua');
@@ -32,7 +32,7 @@ async function start() {
   const T = makeTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy())), signC = signTexture(sim.s.name ?? 'Vườn Thú Vui Vãi'), sign = new THREE.CanvasTexture(signC); sign.colorSpace = THREE.SRGBColorSpace; sign.anisotropy = 8;
   await bar(55, 'Đang dựng hàng rào, trồng cây…'); const props = await makeProps(T, sign);
   await bar(72, 'Đang chụp ảnh từng bạn thú…'); const thumbs = await shoot(renderer, props, T);
-  const world = new World(scene, T, props, sim, Q.dense); await bar(94, 'Mở cổng thôi!');
+  const world = new World(scene, T, props, sim, Q.dense, qual === 'thap'); await bar(94, 'Mở cổng thôi!');
 
   // --- máy quay ---
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 420), view = { x: GATE.x * TILE + 1, z: 72, yaw: 0.3, pitch: 0.55, dist: innerWidth < innerHeight ? 54 : 47 }, now = { ...view }, v3 = new THREE.Vector3(), ray = new THREE.Raycaster();
@@ -126,6 +126,7 @@ async function start() {
     if (e.type === 'say') { if (fly.filter((f) => f.cls === 'say').length < 3 && now.dist < 60) { const p = toScreen(e.g.x * TILE, 2, e.g.z * TILE); if (p && p[0] > 150 && p[0] < innerWidth - 150 && p[1] > 150 && p[1] < innerHeight - 90) pop('say', e.text, 4, () => { const l = world.looks.get(e.g.id); return l && !e.g.gone ? [l.x * TILE, 2.05, l.z * TILE] : null; }); } }
     if (e.type === 'coin' && fly.length < 14) { pop('plus', '+' + e.n, 1.2, () => [e.x * TILE, 2.2, e.z * TILE]); if (t > coinAt) { play('coin'); coinAt = t + 0.35; } }
     if (e.type === 'mission') { ui.toast(`Xong nhiệm vụ: ${e.t}. Thưởng ${vn(e.r)} xu`, 'win', 4500); play('win'); }
+    if (e.type === 'phao') ui.toast('Pháo hoa bắt đầu rồi, ngước lên nào!', 'win', 4000);
     if (e.type === 'up') ui.toast('Chuồng lên cấp ' + sim.lv(sim.hab(e.hab)), 'win');
     if (e.type === 'treat') for (const f of world.fauna.values()) if (f.hab === e.hab) pop('plus heart', '♥', 1.6, () => [f.x, f.y + META[f.sp].h * f.size + 0.5, f.z]);
     if (e.type === 'vip') { ui.toast('Khách VIP vừa tới vườn!', 'win', 3500); play('win'); }
@@ -135,11 +136,14 @@ async function start() {
   };
   const draw = () => { if (composer && (uNight.value > 0.04 || qual !== 'thap')) { bloom.enabled = uNight.value > 0.04; bloom.strength = 0.42 * uNight.value; composer.render(); } else renderer.render(scene, cam); };
 
-  let last = performance.now(), uiT = 0, miniT = 0, fps = { t: 0, n: 0, low: 0 };
+  if (qual === 'thap') { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; } // máy yếu: bóng cập nhật cách khung
+  world.boom = () => { if (t0 < performance.now()) { play('boom'); t0 = performance.now() + 500; } };
+  let tick2 = false, t0 = 0, last = performance.now(), uiT = 0, miniT = 0, fps = { t: 0, n: 0, low: 0 };
   const frame = (ms, force) => {
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms; const t = ms / 1000; uTime.value = t % 4000; const mv = dt * speed;
     for (let q = mv; q > 1e-5; q -= 0.05) sim.tick(Math.min(q, 0.05)); for (const e of sim.drain()) handle(e, t);
-    if (tour) ride(dt); else steer(dt); place(force ? 9 : dt); sky.update(sim.hour, now.dist > 0 ? { x: now.x, z: now.z } : now, now.dist); world.update(dt, Math.min(mv, 0.15)); ambient(uNight.value > 0.6);
+    if (tour) ride(dt); else steer(dt); place(force ? 9 : dt); sky.update(sim.hour, now.dist > 0 ? { x: now.x, z: now.z } : now, now.dist); world.look(cam); world.near = { x: now.x, z: now.z, d: now.dist }; world.px = renderer.domElement.height / Math.tan(cam.fov * Math.PI / 360) / 2; world.update(dt, Math.min(mv, 0.15)); ambient(uNight.value > 0.6); music(uNight.value > 0.6);
+    if (qual === 'thap') renderer.shadowMap.needsUpdate = force || (tick2 = !tick2);
     if ((uiT -= dt) < 0) { uiT = 0.2; ui.tick(); } if ((miniT -= dt) < 0) { miniT = 0.4; const quad = [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].map(([a, b]) => groundAt(a, b, 130)); ui.minimap({ fauna: world.fauna, quad }); }
     for (let i = fly.length; i--;) { const f = fly[i]; f.t += dt; const p = f.at(), s = p && toScreen(...p); if (f.t > f.life || !s) { f.e.remove(); fly.splice(i, 1); continue; } f.e.style.transform = `translate(${s[0]}px,${s[1] - (f.cls !== 'say' ? f.t * 34 : 0)}px) translate(-50%,-115%)`; f.e.style.opacity = Math.min(1, (f.life - f.t) * 3, f.t * 8 + 0.2); }
     draw();

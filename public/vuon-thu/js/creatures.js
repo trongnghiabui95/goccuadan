@@ -75,7 +75,7 @@ const PATTERN = {
 };
 
 function material(id, m) {
-  const human = PEOPLE.has(id), u = { uT: uTime, uHip: { value: new THREE.Vector4(...m.hip) }, uKnee: { value: new THREE.Vector2(...m.knee) }, uKneeS: { value: human ? new THREE.Vector2(1, -0.7) : ['da-dieu', 'hong-hac', 'cong', 'cong-cai'].includes(id) ? new THREE.Vector2(-1, -1) : new THREE.Vector2(1, 1) }, uTail: { value: new THREE.Vector4(...m.neck, ...m.tail) }, uHgt: { value: m.h }, uHat: { value: new THREE.Color(HAT[id] ?? '#dcc08c') } };
+  const human = PEOPLE.has(id.replace('-xa', '')), u = { uT: uTime, uHip: { value: new THREE.Vector4(...m.hip) }, uKnee: { value: new THREE.Vector2(...m.knee) }, uKneeS: { value: human ? new THREE.Vector2(1, -0.7) : ['da-dieu', 'hong-hac', 'cong', 'cong-cai'].includes(id) ? new THREE.Vector2(-1, -1) : new THREE.Vector2(1, 1) }, uTail: { value: new THREE.Vector4(...m.neck, ...m.tail) }, uHgt: { value: m.h }, uHat: { value: new THREE.Color(HAT[id.replace('-xa', '')] ?? '#dcc08c') } };
   const wet = ['ca-sau', 'ha-ma', 'hai-cau', 'trau'].includes(id);
   const mat = new THREE.MeshStandardMaterial({ roughness: wet ? 0.5 : 0.86, metalness: 0 });
   mat.onBeforeCompile = (s) => {

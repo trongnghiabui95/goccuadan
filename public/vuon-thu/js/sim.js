@@ -32,8 +32,10 @@ export class Zoo {
     const add = (k, x, z, r = 0) => s.items.push({ id: s.next++, k, x, z, r });
     s.habitats.push({ id: s.next++, b: 'thao-nguyen', x: 14, z: 28, w: 8, h: 7, lv: 1 });
     for (const sex of ['f', 'm']) s.animals.push({ id: s.next++, sp: 'ngua-van', sex, hab: s.habitats[0].id, age: 5, name: sex === 'f' ? 'Bông' : 'Tí' });
-    s.seen.push('ngua-van');
-    for (const [k, x, z, r] of [['den', 21, 41], ['den', 24, 38, 2], ['den', 21, 36], ['den', 24, 32, 2], ['den', 24, 28, 2], ['den', 17, 36], ['den', 28, 34, 2], ['ghe', 24, 40, 3], ['ghe', 19, 36, 2], ['cam-tu-cau', 21, 39], ['cam-tu-cau', 24, 36], ['bui-hoa', 21, 42], ['bui-hoa', 24, 42], ['bui-hoa', 26, 36], ['cay-xanh', 18, 40], ['cay-dao', 27, 39], ['cay-xanh', 30, 37], ['cay-co', 13, 36], ['cay-xanh', 12, 31], ['cay-dao', 15, 38], ['bui-cay', 16, 40]]) add(k, x, z, r);
+    s.habitats.push({ id: s.next++, b: 'rung', x: 25, z: 28, w: 7, h: 7, lv: 1 });
+    for (const [sex, name] of [['m', 'Ngọc'], ['f', 'Mơ']]) s.animals.push({ id: s.next++, sp: 'cong', sex, hab: s.habitats[1].id, age: 5, name });
+    s.seen.push('ngua-van', 'cong');
+    for (const [k, x, z, r] of [['den', 21, 41], ['den', 24, 38, 2], ['den', 21, 36], ['den', 24, 32, 2], ['den', 24, 28, 2], ['den', 17, 36], ['den', 29, 36], ['nha-nhun', 25, 36, 2], ['ghe', 24, 40, 3], ['ghe', 19, 36, 2], ['cam-tu-cau', 21, 39], ['cam-tu-cau', 24, 36], ['bui-hoa', 21, 42], ['bui-hoa', 24, 42], ['bui-hoa', 27, 36], ['cay-xanh', 18, 40], ['cay-dao', 31, 40], ['cay-xanh', 32, 37], ['cay-dao', 33, 34], ['cay-thong', 34, 38], ['cay-xanh', 33, 29], ['cam-tu-cau', 31, 36], ['bui-hoa', 28, 41], ['cay-xanh', 24, 25], ['cay-dao', 20, 26], ['cay-co', 16, 26], ['bui-hoa', 21, 25], ['cay-xanh', 29, 25], ['cay-thong', 9, 35], ['cam-tu-cau', 13, 37], ['bui-hoa', 12, 39], ['cay-dao', 11, 41], ['cay-co', 13, 36], ['cay-xanh', 12, 31], ['cay-dao', 15, 38], ['bui-cay', 16, 40]]) add(k, x, z, r);
     return s;
   }
 
@@ -184,7 +186,7 @@ export class Zoo {
   get openNow() { const m = this.s.t % DAY_MIN; return this.s.open && m >= OPEN && m < CLOSE; }
   tick(sec) { // sec: giây thật nhân tốc độ
     const s = this.s, quiet = !this.guests.length && !this.openNow && (this.hour >= 21 || this.hour < 7), min = sec * MIN_PER_SEC * (quiet ? 8 : 1), d0 = this.dayNo;
-    s.t += min; this.runTrain(sec);
+    const h0 = this.hour; s.t += min; if (h0 < 19.6 && this.hour >= 19.6 && this.openNow) this.emit('phao'); this.runTrain(sec);
     if (this.dayNo !== d0) this.midnight();
     this.spawnGuests(min); for (const g of this.guests) this.guest(g, sec, min);
     if (this.guests.some((g) => g.gone)) this.guests = this.guests.filter((g) => !g.gone);
