@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startServer } from '../server/index.js';
-import { Zoo } from '../public/vuon-thu/js/sim.js';
-import { SPECIES, MISSIONS, GATE, BIOMES } from '../public/vuon-thu/js/data.js';
+import { Zoo, TRACK, trackAt } from '../public/vuon-thu/js/sim.js';
+import { SPECIES, MISSIONS, GATE, BIOMES, ITEMS, GUESTS } from '../public/vuon-thu/js/data.js';
 
 const seeded = (n = 7) => () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
 const fresh = () => new Zoo(null, { rand: seeded() });
@@ -54,13 +54,42 @@ test('phá đường khi đang đông khách thì không ai kẹt mãi', () => {
   z.s.open = false; run(z, 300); assert.equal(z.guests.length, 0);
 });
 
-test('đói và bẩn làm thú buồn, người chăm tự lo', () => {
-  const z = fresh(), h = z.s.habitats[0]; h.food = 5; h.clean = 5; assert.ok(z.joy(h).v < 40);
-  z.s.keepers = 1; z.tick(0.1); assert.ok(z.joy(h).v > 90);
+test('nâng cấp chuồng tốn xu và làm khách trả nhiều hơn, cho ăn vặt có hạn giờ', () => {
+  const z = fresh(), h = z.s.habitats[0], b = z.boost(h), cost = z.upCost(h); z.s.coins = cost;
+  assert.equal(z.upgrade(h), null); assert.equal(z.s.coins, 0); assert.equal(z.lv(h), 2); assert.ok(z.boost(h) > b); assert.match(z.upgrade(h), /chưa đủ tiền/);
+  assert.equal(z.treat(h), null); assert.match(z.treat(h), /no/); run(z, 200); assert.equal(z.treated(h), false);
+  h.lv = 10; assert.match(z.upgrade(h), /cao nhất/);
 });
 
-test('thú vui có đủ đực cái thì sinh con', () => {
-  const z = fresh(); z.s.keepers = 1; run(z, 60 * 40, 0.5); assert.ok(z.s.stats.births > 0);
+test('không cần chăm, thú vui có đủ đực cái vẫn sinh con, có bé màu hiếm vào sổ', () => {
+  const z = fresh(); run(z, 60 * 40, 0.5); assert.ok(z.s.stats.births > 0);
+  let rare = 0; for (let n = 1; n < 12 && !rare; n++) { const q = new Zoo(null, { rand: seeded(n * 991) }); run(q, 60 * 40, 0.5); for (const a of q.s.animals) if (a.rare) { rare++; assert.ok(q.s.vars[a.sp].includes(a.rare)); } }
+  assert.ok(rare, 'không có bé màu hiếm nào');
+});
+
+test('đi vắng vẫn có xu, có mức trần, đi một lát thì không', () => {
+  const z = fresh(), c = z.s.coins; assert.equal(z.away(60), 0); assert.equal(z.s.coins, c);
+  const a = z.away(3600), b = z.away(8 * 3600), d = z.away(90 * 3600); assert.ok(a > 0 && b > a * 7); assert.equal(b, d); assert.equal(z.s.coins, c + a + b + d);
+});
+
+test('bản lưu cũ chưa có cấp chuồng, tiền theo giờ, sổ màu vẫn chơi tiếp được', () => {
+  const o = JSON.parse(fresh().save()); delete o.rate; delete o.vars; delete o.at; delete o.stats.vip; delete o.stats.rare; o.keepers = 2; for (const h of o.habitats) { delete h.lv; h.food = 3; h.clean = 3; }
+  const z = Zoo.load(JSON.stringify(o)); run(z, 120); assert.ok(z.joy(z.s.habitats[0]).v > 60); assert.ok(Number.isFinite(z.s.coins) && Number.isFinite(z.away(3600)) && Number.isFinite(z.s.stars));
+});
+
+test('khách chơi đủ sáu trò, tàu trả khách về ga, không ai kẹt trên trò chơi', () => {
+  const z = fresh(); z.s.coins = 1e6; for (const i of [...z.s.items]) z.remove(i.x, i.z); const path = (x0, x1, y) => z.layPath(Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y]), 'da'); path(4, 21, 35); path(24, 40, 35);
+  assert.match(z.addItem('ga-tau', 30, 38), /hàng rào/);
+  for (const [k, x, y] of [['ga-tau', 20, 42], ['vong-quay', 24, 36], ['thien-nga', 28, 36], ['ngua-go', 19, 36], ['san-khau', 16, 36], ['nha-nhun', 14, 36]]) assert.equal(z.addItem(k, x, y), null, k);
+  const used = new Set(), seats = new Set(); let train = 0;
+  for (let t = 0; t < 420; t += 0.1) { z.tick(0.1); seats.clear(); for (const g of z.guests) { if (g.state === 'train') train++; if (g.state === 'train' || (g.use && g.wait > 0)) { const i = z.s.items.find((q) => q.id === g.use); if (!i || !ITEMS[i.k].seats) continue; used.add(i.k); const k = i.k === 'ga-tau' ? 'tau' + g.seat : i.id + '.' + g.seat; assert.ok(!seats.has(k), 'hai người một ghế: ' + k); assert.ok(g.seat < ITEMS[i.k].seats); seats.add(k); } } if (z.hour > 23.5) assert.equal(z.guests.length, 0, 'nửa đêm còn khách'); }
+  assert.equal(used.size, 6, [...used].join()); assert.ok(train);
+});
+
+test('đường ray khép kín, mỗi kiểu khách có hình người và bấm khách được xu', () => {
+  for (let p = 0; p < TRACK; p += 0.5) { const a = trackAt(p), b = trackAt(p + 0.5); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.51); }
+  const meta = JSON.parse(readFileSync(new URL('../public/vuon-thu/thu/thu.json', import.meta.url))), z = fresh();
+  for (const [k, d] of Object.entries(GUESTS)) { for (const w of d.who.flat()) assert.ok(w === null || meta[w], w); const L = z.party(k), c = z.s.coins; assert.ok(L.length); assert.ok(z.tip(L[0]) > 0); assert.ok(z.s.coins > c); }
 });
 
 test('nhiệm vụ đầu tiên trả thưởng, lưu và nạp lại giữ nguyên', () => {

@@ -4,8 +4,9 @@ import { lit } from './light.js';
 
 export const uTime = { value: 0 };
 const PAT = { 'ngua-van': 1, 'huou-cao-co': 2, ho: 3, bao: 4, 'huou-sao': 5, voi: 6, 'ha-ma': 6, rua: 7, 'ca-sau': 8 };
-PAT['huou-sao-cai'] = 5;
-const PEOPLE = new Set(['nam', 'nu', 'vay', 'be', 'nonla']);
+Object.assign(PAT, { 'huou-sao-cai': 5, trau: 6, 'te-giac': 6, 'bao-tuyet': 9, soi: 10, 'hai-cau': 11 });
+export const PEOPLE = new Set(['nam', 'nu', 'vay', 'be', 'nonla', 'hocsinh', 'ong', 'ba', 'nhiepanh', 'dukhach', 'vip']);
+const HAT = { hocsinh: '#f2c21c', ong: '#8a7558', nhiepanh: '#3c4a3a' };
 const store = {};
 export let META = {};
 
@@ -67,23 +68,26 @@ const PATTERN = {
   5: `vec3 v = voro(vP * 9.); k = (1. - edge(v.x, .2)) * smoothstep(.72, .84, vP.y) * (1. - vR.y); col = mix(col, vec3(.86, .78, .66), k * vM); col = mix(col, vec3(.05, .025, .015), .55 * (1. - smoothstep(.012, .03, abs(vP.x))) * smoothstep(.93, .97, vP.y) * (1. - vR.y));`,
   6: `float w = vn(vP * vec3(6., 16., 6.)), w2 = vn(vP * vec3(18., 42., 18.)); col *= .74 + .34 * w + .16 * w2;`,
   7: `vec3 v = voro(vP * vec3(5.2, 4., 5.2)); k = edge(v.y - v.x, .1); col = mix(col, mix(vec3(.05, .035, .015), mix(vec3(.36, .25, .09), vec3(.16, .11, .045), smoothstep(.1, .5, v.x)), k), vM); col *= .85 + .3 * vn(vP * 50.);`,
+  9: `vec3 v = voro(vP * mix(10., 14., max(vR.x, vR.y))); float r = v.x + (vn(vP * 36.) - .5) * .18; float inn = 1. - edge(r, .22), ring = 1. - edge(r, .36); col = mix(col, mix(vec3(.045, .043, .042), col * .55, inn * (1. - max(vR.x, vR.y))), ring * vM * .9);`,
+  10: `float g = smoothstep(.55, .85, vP.y + vn(vP * 9.) * .16) * (1. - vR.x); col = mix(col, vec3(.05, .052, .06), g * .7 * vM); col *= .8 + .4 * vn(vP * vec3(30., 60., 16.));`,
+  11: `vec3 v = voro(vP * 9.); k = (1. - edge(v.x + (vn(vP * 20.) - .5) * .2, .26)) * step(.55, v.z); col = mix(col, vec3(.09, .1, .115), k * .8 * vM);`,
   8: `vec3 v = voro(vP * 20.); col *= mix(.55, 1.12, smoothstep(.02, .28, v.y - v.x)) * (.8 + .4 * vn(vP * 5.));`,
 };
 
 function material(id, m) {
-  const human = PEOPLE.has(id), u = { uT: uTime, uHip: { value: new THREE.Vector4(...m.hip) }, uKnee: { value: new THREE.Vector2(...m.knee) }, uKneeS: { value: human ? new THREE.Vector2(1, -0.7) : id === 'da-dieu' || id === 'hong-hac' ? new THREE.Vector2(-1, -1) : new THREE.Vector2(1, 1) }, uTail: { value: new THREE.Vector4(...m.neck, ...m.tail) }, uHgt: { value: m.h } };
-  const wet = id === 'ca-sau' || id === 'ha-ma';
+  const human = PEOPLE.has(id), u = { uT: uTime, uHip: { value: new THREE.Vector4(...m.hip) }, uKnee: { value: new THREE.Vector2(...m.knee) }, uKneeS: { value: human ? new THREE.Vector2(1, -0.7) : ['da-dieu', 'hong-hac', 'cong', 'cong-cai'].includes(id) ? new THREE.Vector2(-1, -1) : new THREE.Vector2(1, 1) }, uTail: { value: new THREE.Vector4(...m.neck, ...m.tail) }, uHgt: { value: m.h }, uHat: { value: new THREE.Color(HAT[id] ?? '#dcc08c') } };
+  const wet = ['ca-sau', 'ha-ma', 'hai-cau', 'trau'].includes(id);
   const mat = new THREE.MeshStandardMaterial({ roughness: wet ? 0.5 : 0.86, metalness: 0 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nvarying vec3 vP, vBase; varying float vM; varying vec2 vR;${human ? 'attribute vec3 aSkin, aTop, aLow, aHair; varying float vCat; varying vec3 vSkin, vTop, vLow, vHair;' : 'varying float vSeed;'}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nvarying vec3 vP, vBase; varying float vM; varying vec2 vR;${human ? 'attribute vec3 aSkin, aTop, aLow, aHair; varying float vCat; varying vec3 vSkin, vTop, vLow, vHair;' : 'attribute float aVar; varying float vVar;'}`)
       .replace('#include <beginnormal_vertex>', `vec3 rp = position; vec3 objectNormal = normal; rig(rp, objectNormal);`)
-      .replace('#include <begin_vertex>', `vec3 transformed = rp; vP = position; vM = aCol.a; vR = vec2(aRig.y, aRig.z);${human ? 'vCat = aCol.r * 255. / 40.; vBase = vec3(1.); vSkin = aSkin; vTop = aTop; vLow = aLow; vHair = aHair;' : 'vBase = pow(aCol.rgb, vec3(2.2)); vSeed = fract(instanceMatrix[3].y * 0. + aAnim.x * .0);'}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}\nvarying vec3 vP, vBase; varying float vM; varying vec2 vR;${human ? 'varying float vCat; varying vec3 vSkin, vTop, vLow, vHair;' : ''}`)
+      .replace('#include <begin_vertex>', `vec3 transformed = rp; vP = position; vM = aCol.a; vR = vec2(aRig.y, aRig.z);${human ? 'vCat = aCol.r * 255. / 40.; vBase = vec3(1.); vSkin = aSkin; vTop = aTop; vLow = aLow; vHair = aHair;' : 'vBase = pow(aCol.rgb, vec3(2.2)); vVar = aVar;'}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}\nvarying vec3 vP, vBase; varying float vM; varying vec2 vR;${human ? 'varying float vCat; varying vec3 vSkin, vTop, vLow, vHair; uniform vec3 uHat;' : 'varying float vVar;'}`)
       .replace('#include <color_fragment>', human
-        ? `vec3 col = vCat < .5 ? vSkin : vCat < 1.5 ? vTop : vCat < 2.5 ? vLow : vCat < 3.5 ? vHair : vCat < 4.5 ? vec3(.045, .035, .03) : vCat < 5.5 ? vec3(.70, .54, .28) * (.92 + .1 * sin(length(vP.xz) * 150.)) : vec3(.01);
+        ? `vec3 col = vCat < .5 ? vSkin : vCat < 1.5 ? vTop : vCat < 2.5 ? vLow : vCat < 3.5 ? vHair : vCat < 4.5 ? vec3(.045, .035, .03) : vCat < 5.5 ? uHat * (.92 + .1 * sin(length(vP.xz) * 150.)) : vec3(.01);
            diffuseColor.rgb = col * (.9 + .2 * vn(vP * 30.));`
-        : `vec3 col = vBase; float k = 0.; ${PATTERN[PAT[id]] ?? ''} col *= .84 + .32 * vn(vP * vec3(70., 24., 24.) / max(.6, ${m.h.toFixed(2)} * .7)); diffuseColor.rgb = col;`);
+        : `vec3 col = vBase; float k = 0.; ${PATTERN[PAT[id]] ?? ''} col *= .84 + .32 * vn(vP * vec3(70., 24., 24.) / max(.6, ${m.h.toFixed(2)} * .7)); if (vVar > .5) { float l = dot(col, vec3(.3, .5, .2)), q = smoothstep(.0, .5, l); vec3 c2 = vVar < 1.5 ? mix(vec3(.50, .47, .44), vec3(.93, .91, .88), q) : vVar < 2.5 ? mix(vec3(.34, .14, .01), vec3(.88, .55, .15), q) : vVar < 3.5 ? mix(vec3(.008), vec3(.07, .068, .08), q) : mix(vec3(.42, .08, .14), vec3(1., .50, .60), q); col = l < .012 && vM < .02 ? col : c2; } diffuseColor.rgb = col;`);
   };
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (s) => {
@@ -99,6 +103,7 @@ export class Herd {
   constructor(id, cap) {
     const d = store[id], g = d.g.clone(); this.id = id; this.cap = cap; this.human = d.human;
     this.anim = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAnim', this.anim);
+    if (!d.human) g.setAttribute('aVar', this.vari = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
     if (d.human) for (const k of ['aSkin', 'aTop', 'aLow', 'aHair']) g.setAttribute(k, this[k] = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(0.5), 3));
     this.mesh = new THREE.InstancedMesh(g, d.mat, cap); this.mesh.customDepthMaterial = d.depth; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -111,5 +116,5 @@ export class Herd {
   dress(i, skin, top, low, hair) {
     for (const [k, c] of [['aSkin', skin], ['aTop', top], ['aLow', low], ['aHair', hair]]) { const t = new THREE.Color(c); this[k].array.set([t.r, t.g, t.b], i * 3); this[k].needsUpdate = true; }
   }
-  commit(n) { this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.anim.needsUpdate = true; }
+  commit(n) { this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.anim.needsUpdate = true; if (this.vari) this.vari.needsUpdate = true; }
 }
