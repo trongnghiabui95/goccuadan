@@ -16,6 +16,7 @@ export class UI {
     $('b-sound').classList.toggle('off', !soundOn()); $('b-sound').onclick = () => $('b-sound').classList.toggle('off', !toggle());
     TABS.forEach(([k, t], i) => { const b = el('button', '', `${t} <kbd>${i + 1}</kbd>`); b.setAttribute('role', 'tab'); b.onclick = () => { this.tab = k; this.filter = ''; this.draw(); play('tap'); }; b.dataset.k = k; $('tabs').append(b); });
     const u = el('button', '', 'Hoàn tác'); u.id = 'undo'; u.onclick = () => this.undo(); $('tabs').append(u);
+    this.low = matchMedia('(max-height:500px)'); this.low.onchange = () => this.open && this.draw();
     const mini = $('mini'), go = (e) => { const r = mini.getBoundingClientRect(); g.focus((e.clientX - r.left - 6) / (r.width - 12) * N * 2, (e.clientY - r.top - 6) / (r.height - 12) * N * 2); }; mini.onpointerdown = (e) => { mini.setPointerCapture(e.pointerId); go(e); }; mini.onpointermove = (e) => { if (e.buttons) go(e); };
     $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); });
     addEventListener('keydown', (e) => { if (e.target.matches?.('input') || $('dlg').open) return; const i = +e.key - 1; if (i >= 0 && i < TABS.length) { this.build(true); this.tab = TABS[i][0]; this.filter = ''; this.draw(); } if (e.key === 'Escape') { this.info ? this.panel(null) : this.build(false); } if (e.key === 'b') this.build(!this.open); if (e.key === ' ') { e.preventDefault(); g.setSpeed(g.speed() ? 0 : 1); } if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); this.undo(); } });
@@ -23,6 +24,7 @@ export class UI {
   undo() { if (this.g.sim.undo()) { play('put'); this.toast('Đã hoàn tác'); } else play('no'); }
   build(on) { this.open = on; $('shop').hidden = !on; $('b-book').hidden = on; document.body.classList.toggle('build', on); const b = $('b-build'); b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'Xong' : 'Xây dựng'; if (on) { this.panel(null); this.draw(); } else this.g.setTool(null); play('tap'); }
   draw() {
+    if (this.low.matches) this.filter = ''; // màn hình thấp ẩn hàng lọc
     const { sim, thumbs, setTool } = this.g, tab = this.tab, C = $('cards'), chips = $('chips'); document.querySelectorAll('#tabs [data-k]').forEach((b) => b.classList.toggle('on', b.dataset.k === tab)); $('hint').textContent = HINT[tab]; C.textContent = ''; chips.textContent = '';
     const card = (img, name, cost, note, tool, pickKey) => { const b = el('button', 'it', `<img alt="" src="${img}"><b>${name}</b><i>${cost}</i>${note ? `<small>${note}</small>` : ''}`); b.onclick = () => { this.sel = pickKey; C.querySelectorAll('.it').forEach((q) => q.classList.toggle('on', q === b)); setTool(tool()); play('tap'); }; b.dataset.key = pickKey; C.append(b); return b; };
     const chip = (list) => list.forEach(([k, t]) => { const b = el('button', k === this.filter ? 'on' : '', t); b.onclick = () => { this.filter = k; this.draw(); }; chips.append(b); });
