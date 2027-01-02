@@ -43,6 +43,9 @@ export class UI {
   hint(t) { if (this.open) $('hint').textContent = t || HINT[this.tab]; }
   toast(t, cls = '', ms = 2600) { const L = $('toasts'); if ([...L.children].some((q) => q.textContent === t)) return; const e = el('div', 'toast ' + cls); e.textContent = t; L.append(e); while (L.children.length > 4) L.firstChild.remove(); setTimeout(() => e.remove(), ms); }
 
+  // Thẻ giới thiệu khi có loài mới
+  found(sp) { const d = SPECIES[sp], F = $('found'); F.innerHTML = `<img alt="" src="${this.g.thumbs[sp]}"><div><small>Thêm vào sổ tay ${this.g.sim.s.seen.length}/${TOTAL}</small><b>${d.name}</b><p>${d.fact}</p></div>`; F.hidden = false; F.style.animation = 'none'; void F.offsetWidth; F.style.animation = ''; clearTimeout(this.ft); this.ft = setTimeout(() => { F.hidden = true; }, 7500); F.onclick = () => { F.hidden = true; }; }
+
   // --- bảng chuồng ---
   panel(h) { this.info = h?.id ?? null; $('info').hidden = !h; if (h) { this.infoKey = ''; this.drawInfo(); } }
   drawInfo() {
